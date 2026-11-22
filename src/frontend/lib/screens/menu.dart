@@ -1,34 +1,98 @@
 import 'package:flutter/material.dart';
-import 'package:frontend/layout/options.dart';
-import 'package:frontend/layout/upper_row.dart';
+import 'package:frontend/layout/menu_option.dart';
+import 'package:frontend/layout/menu_header.dart';
+import 'package:frontend/layout/menu_footer.dart';
 
-class Menu extends StatefulWidget {
+class Menu extends StatelessWidget {
   const Menu({super.key});
 
   @override
-  State<Menu> createState() => _MenuState();
-}
-
-class _MenuState extends State<Menu> {
-  @override
   Widget build(BuildContext context) {
-    return ClipRRect(
-      borderRadius: BorderRadiusGeometry.circular(25),
-        child: Scaffold(
-          body: Container(
-            constraints: BoxConstraints(maxWidth: MediaQuery.of(context).size.width * 0.67),
-            color: Color.fromARGB(255, 221, 224, 226),
-            child: Column(
-              children: [
-                UpperRow(
-                  titulo: "MENÚ",
-                  icono: Icons.close
-                ),
-              Options()
-              ],
+    return Material(
+      color: Colors.transparent,
+      child: Align(
+        alignment: Alignment.centerLeft,
+        child: FractionallySizedBox(
+          widthFactor: 0.82,
+          heightFactor: 1,
+          child: Container(
+            decoration: const BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.only(
+                topRight: Radius.circular(22),
+                bottomRight: Radius.circular(22),
+              ),
             ),
-          )
-        )
+            clipBehavior: Clip.antiAlias,
+            child: SafeArea(
+              child: Column(
+                children: [
+                  const MenuHeader(),
+
+                  Expanded(
+                    child: ListView(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 16,
+                      ),
+                      children: [
+                        MenuOption(
+                          icono: Icons.info_outline,
+                          titulo: 'Información',
+                          descripcion:
+                              'El ROA, su red sísmica y qué es un sismo',
+                          onTap: () {},
+                        ),
+
+                        MenuOption(
+                          icono: Icons.shield_outlined,
+                          titulo: 'Consejos',
+                          descripcion:
+                              'Qué hacer antes, durante y después',
+                          onTap: () {},
+                        ),
+
+                        MenuOption(
+                          icono: Icons.menu_book_outlined,
+                          titulo: 'Glosario',
+                          descripcion:
+                              'Epicentro, magnitud, mbLg, Mw…',
+                          onTap: () {},
+                        ),
+
+                        MenuOption(
+                          icono: Icons.settings_outlined,
+                          titulo: 'Ajustes',
+                          descripcion: 'Avisos, hora y unidades',
+                          onTap: () {},
+                        ),
+
+                        MenuOption(
+                          icono: Icons.lock_outline,
+                          titulo: 'Política de privacidad',
+                          descripcion:
+                              'Qué datos usamos y cuáles no',
+                          onTap: () {},
+                        ),
+
+                        MenuOption(
+                          icono: Icons.description_outlined,
+                          titulo: 'Aviso legal',
+                          descripcion:
+                              'Datos informativos y provisionales',
+                          onTap: () {},
+                        ),
+                      ],
+                    ),
+                  ),
+
+                  const MenuFooter(),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

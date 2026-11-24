@@ -78,16 +78,25 @@ del `.env` y un `client_email` terminado en `…@<proyecto>.iam.gserviceaccount.
 Crear `src/backend/.env` (plantilla en `.env.example`):
 
 ```
-FIREBASE_PROJECT_ID=sismo-roa-1a2b3
+FIREBASE_PROJECT_ID=sismo-roa
 GOOGLE_APPLICATION_CREDENTIALS=/home/jd/.config/sismo/service-account.json
+```
+
+Instalar las dependencias en un entorno virtual del backend (una sola vez):
+
+```bash
+cd src/backend
+python3 -m venv .venv
+./.venv/bin/pip install -r requirements.txt
 ```
 
 Y lanzar:
 
 ```bash
 cd src/backend
-python3 scripts/probar_fcm.py            # enseña el mensaje, no envía
-python3 scripts/probar_fcm.py --enviar   # envía de verdad a FCM
+./.venv/bin/python scripts/probar_fcm.py            # enseña el mensaje, no envía
+./.venv/bin/python scripts/probar_fcm.py --enviar   # envía de verdad a FCM
+./.venv/bin/python scripts/probar_fcm.py --enviar --roa   # con el último del ROA
 ```
 
 **Si funciona**, aparece algo así:

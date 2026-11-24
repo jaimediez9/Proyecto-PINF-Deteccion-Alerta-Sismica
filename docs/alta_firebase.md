@@ -32,8 +32,22 @@ Configuración del proyecto (⚙️) → **Usuarios y permisos** → *Añadir us
 
 ## 3. La credencial del servidor (~3 min) — **ES SECRETA**
 
-Configuración del proyecto → **Cuentas de servicio** → **Generar nueva clave privada** →
-*Generar clave*. Se descarga un `.json`.
+La cuenta de servicio **ya existe**: se crea sola con el proyecto, no hay que crearla a mano.
+Lo único que se genera es su **clave privada**:
+
+1. En la consola, abrir el proyecto.
+2. Arriba a la izquierda, junto a *Descripción general del proyecto*, pulsar el **engranaje ⚙️**.
+3. **Configuración del proyecto** (en inglés, *Project settings*).
+4. Pestaña **Cuentas de servicio** (*Service accounts*).
+5. En la tarjeta *SDK de administrador de Firebase*, botón **Generar nueva clave privada**
+   (*Generate new private key*).
+6. Sale un aviso de que la clave hay que guardarla bien → **Generar clave**.
+7. Se descarga un `.json` a la carpeta de descargas.
+
+> **Si esa pestaña no aparece** (a veces la consola cambia), vía Google Cloud:
+> <https://console.cloud.google.com> → seleccionar el proyecto → **IAM y administración** →
+> **Cuentas de servicio** → la que empieza por `firebase-adminsdk-…` → menú **⋮** →
+> **Administrar claves** → **Agregar clave** → **Crear clave nueva** → **JSON** → **Crear**.
 
 Ese fichero **es una contraseña con poderes de administrador**. Tratarlo como tal:
 
@@ -46,6 +60,18 @@ chmod 600 ~/.config/sismo/service-account.json
 - **Nunca** al repositorio (`.gitignore` ya cubre `.env`, pero no el JSON: guardadlo fuera).
 - **Nunca** por el chat ni por correo.
 - Si se filtra: se revoca en esa misma pantalla y se genera otra.
+
+Comprobar que es el fichero correcto **sin enseñar la clave privada**:
+
+```bash
+grep -o '"project_id": "[^"]*"'   ~/.config/sismo/service-account.json
+grep -o '"client_email": "[^"]*"' ~/.config/sismo/service-account.json
+grep -o '"type": "[^"]*"'         ~/.config/sismo/service-account.json
+```
+
+Debe decir `"type": "service_account"`, el `project_id` **igual** al `FIREBASE_PROJECT_ID`
+del `.env` y un `client_email` terminado en `…@<proyecto>.iam.gserviceaccount.com`.
+**No imprimir el fichero entero**: contiene la clave privada.
 
 ## 4. Probarlo (~2 min)
 

@@ -1,24 +1,7 @@
-//Main para ejecutar la aplicacion
-
 import 'package:flutter/material.dart';
-import 'package:frontend/layout/upper_row.dart';
-import 'package:frontend/screens/home.dart';
-//import 'package:frontend/layout/lista_terremotos.dart';
+import 'package:frontend/app.dart';
 
 void main() {
-  runApp(const MiAplicacion());
-}
-
-class MiAplicacion extends StatelessWidget {
-  const MiAplicacion({super.key});
-
-  @override
-  Widget build(BuildContext context){
-    return const MaterialApp(
-      home: Scaffold(
-        body: Home(), //barra de arriba con logo y ajustes
-        //ListaTerremotos(), //Aqui quiero meter una columna para poner la lista de terremotos
-      ),
-    );
-  }
+  WidgetsFlutterBinding.ensureInitialized();
+  runApp(const App());
 }

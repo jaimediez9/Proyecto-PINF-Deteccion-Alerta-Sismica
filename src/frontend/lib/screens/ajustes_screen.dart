@@ -1,0 +1,142 @@
+import 'package:flutter/material.dart';
+import 'package:frontend/resources/domain/gestor_app.dart';
+import 'package:frontend/resources/models/modelos.dart';
+import 'package:frontend/resources/theme/app_theme.dart';
+import 'package:frontend/resources/legal_text.dart';
+import 'package:frontend/screens/info_screen.dart';
+
+// ---------- Ajustes ----------
+
+class AjustesPage extends StatelessWidget {
+  const AjustesPage({super.key});
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+        listenable: gestor,
+        builder: (context, _) {
+          final c = gestor.config;
+          Widget grupo(String t, List<Widget> hijos) => Container(
+                margin: const EdgeInsets.only(bottom: 14),
+                padding: const EdgeInsets.symmetric(vertical: 8),
+                decoration: BoxDecoration(color: cardOf(context), borderRadius: BorderRadius.circular(14)),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+                      child: Text(t.toUpperCase(),
+                          style: TextStyle(
+                              fontSize: 12, fontWeight: FontWeight.w700, letterSpacing: .6, color: mutedOf(context)))),
+                  ...hijos,
+                ]),
+              );
+          return Scaffold(
+            appBar: AppBar(title: const Text('Ajustes')),
+            body: ListView(padding: const EdgeInsets.all(16), children: [
+              grupo('Avisos', [
+                SwitchListTile(
+                    title: const Text('Recibir avisos'),
+                    subtitle: const Text('Preferencias de demostración; las notificaciones push se conectarán con el backend/FCM.'),
+                    value: c.avisos,
+                    onChanged: (v) => gestor.cambiar(() => c.avisos = v)),
+                SwitchListTile(
+                    title: const Text('Con sonido'),
+                    value: c.sonido,
+                    onChanged: c.avisos ? (v) => gestor.cambiar(() => c.sonido = v) : null),
+                ListTile(
+                    title: Text('Magnitud mínima: ${c.magAvisos.toStringAsFixed(1)}'),
+                    subtitle: Slider(
+                        value: c.magAvisos,
+                        min: 0,
+                        max: 6,
+                        divisions: 12,
+                        label: c.magAvisos.toStringAsFixed(1),
+                        onChanged: c.avisos ? (v) => gestor.cambiar(() => c.magAvisos = v) : null)),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  child: SegmentedButton<TipoZona>(
+                    segments: const [
+                      ButtonSegment(value: TipoZona.toda, label: Text('Toda la zona')),
+                      ButtonSegment(value: TipoZona.region, label: Text('Región')),
+                      ButtonSegment(value: TipoZona.radio, label: Text('Radio')),
+                    ],
+                    selected: {c.tipoZona},
+                    onSelectionChanged: (s) => gestor.cambiar(() => c.tipoZona = s.first),
+                  ),
+                ),
+                if (c.tipoZona == TipoZona.region)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+                    child: DropdownButtonFormField<String>(
+                      value: c.region,
+                      decoration: const InputDecoration(labelText: 'Región', border: OutlineInputBorder()),
+                      items: [for (final r in regiones) DropdownMenuItem(value: r, child: Text(r))],
+                      onChanged: (v) => gestor.cambiar(() => c.region = v ?? c.region),
+                    ),
+                  ),
+                if (c.tipoZona == TipoZona.radio)
+                  ListTile(
+                      title: Text('Radio: ${c.radioKm.round()} km alrededor de tu ubicación'),
+                      subtitle: Slider(
+                          value: c.radioKm,
+                          min: 50,
+                          max: 1000,
+                          divisions: 19,
+                          onChanged: (v) => gestor.cambiar(() => c.radioKm = v))),
+                const SizedBox(height: 8),
+              ]),
+              grupo('Formato', [
+                SwitchListTile(
+                    title: const Text('Mostrar horas en UTC'),
+                    subtitle: const Text('Por defecto, hora local de España'),
+                    value: c.horaUTC,
+                    onChanged: (v) => gestor.cambiar(() => c.horaUTC = v)),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
+                  child: SegmentedButton<bool>(
+                    segments: const [
+                      ButtonSegment(value: false, label: Text('Kilómetros')),
+                      ButtonSegment(value: true, label: Text('Millas')),
+                    ],
+                    selected: {c.millas},
+                    onSelectionChanged: (s) => gestor.cambiar(() => c.millas = s.first),
+                  ),
+                ),
+              ]),
+              grupo('Apariencia', [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
+                  child: SegmentedButton<TemaPreferido>(
+                    segments: const [
+                      ButtonSegment(value: TemaPreferido.sistema, label: Text('Sistema')),
+                      ButtonSegment(value: TemaPreferido.claro, label: Text('Claro')),
+                      ButtonSegment(value: TemaPreferido.oscuro, label: Text('Oscuro')),
+                    ],
+                    selected: {c.tema},
+                    onSelectionChanged: (s) => gestor.cambiar(() => c.tema = s.first),
+                  ),
+                ),
+              ]),
+              grupo('Privacidad', [
+                SwitchListTile(
+                    title: const Text('Usar mi ubicación (pendiente)'),
+                    subtitle: const Text('La integración del permiso y del GPS se realizará más adelante'),
+                    value: c.ubicacion,
+                    onChanged: (v) => gestor.cambiar(() => c.ubicacion = v)),
+                ListTile(
+                  title: const Text('Aviso legal'),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () =>
+                      Navigator.push(context, MaterialPageRoute(builder: (_) => const InfoPage())),
+                ),
+              ]),
+              grupo('Demostración', [
+                SwitchListTile(
+                    title: const Text('Simular servicio sin conexión'),
+                    subtitle: const Text('Desliza la lista para ver el aviso de datos desactualizados'),
+                    value: gestor.simularSinConexion,
+                    onChanged: (v) => gestor.cambiar(() => gestor.simularSinConexion = v)),
+              ]),
+            ]),
+          );
+        },
+      );
+}

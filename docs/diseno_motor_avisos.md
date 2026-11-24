@@ -33,8 +33,13 @@ Verificado con `grep`: `avisar_de` solo aparece en su propio fichero y en los te
 ## 3. Decisiones de diseño
 
 ### 3.1 Sondear, no esperar
-El servicio del ROA **no avisa a nadie**: solo expone `/api/ultimo` y `/api/estado`. No hay
-webhook ni suscripción. Por tanto el motor **pregunta periódicamente** (sondeo).
+El servicio del ROA **no avisa a nadie**: no hay webhook ni suscripción. Por tanto el motor
+**pregunta periódicamente** (sondeo).
+
+Desde el **24/11** el servicio expone la **lista de los últimos 7 días** (`/api/ultimos`, alias
+`/api/eventos`), así que el sondeo ya no se limita al último evento. La Sección de Geofísica pide
+**no consultar más de una vez por minuto** (RNF‑09) y ofrece **ETag**: si se manda
+`If-None-Match` y nada ha cambiado, responde **304 sin cuerpo**. Sondear cada 60 s sale casi gratis.
 
 ### 3.2 Separar *decidir* de *entregar*
 El modelo oficial ya tiene dos clases y nosotros hoy las tenemos fundidas en `avisar_de`:
@@ -65,6 +70,10 @@ No basta con comparar el identificador (eso lo dice el modelo explícitamente):
 
 Y aun estando revisado, **solo se reavisa si la magnitud cambia de forma apreciable**
 (`DELTA_MAGNITUD_APRECIABLE`, a definir — ver §7).
+
+El ROA lo confirma **por escrito** en la descripción de sus campos: *«`updated`: si cambia, el
+terremoto se ha revisado o corregido… No se vuelve a avisar salvo que la magnitud cambie de forma
+apreciable (RF‑20)»*. O sea: nuestro criterio no es una interpretación nuestra, es el suyo.
 
 ### 3.6 Dónde corre el bucle
 Dentro del proceso del backend (tarea de fondo al arrancar, `lifespan` de FastAPI), y
@@ -135,7 +144,8 @@ por qué no llegó un aviso.
    así que un valor razonable y documentado es suficiente.
 2. **¿Reavisar si la magnitud *baja*?** (pasa al revisar: 3.4 → 2.1). Propongo **sí reavisar
    cualquiera de los dos sentidos**: el dato ha cambiado y el usuario merece saberlo.
-3. **¿Cada cuánto se sondea?** Propongo **60 s** (el servicio marca *stale* a los 10 min).
+3. ~~¿Cada cuánto se sondea?~~ **Resuelto por el ROA**: no más de una vez por minuto (RNF‑09).
+   Se sondea cada **60 s**, aprovechando el ETag (304 si nada ha cambiado).
 4. **¿Se avisa de eventos `automatic` o se espera a `manual`?** Avisar de un automático que
    luego se corrige es justo lo que RF‑20 intenta paliar.
 5. **Al arrancar en frío**: ¿se avisa del último terremoto si no lo tenemos registrado?
@@ -153,11 +163,13 @@ por qué no llegó un aviso.
 
 ## 9. Riesgos (importante)
 
-- **⚠️ El ROA solo expone el último terremoto.** Si en un intervalo de sondeo entran **dos**
-  seísmos, el primero **se pierde**: no hay histórico que consultar. Y si el servicio está caído
-  20 minutos, se pierden los de ese rato. **Esto hay que decírselo al informático del ROA**:
-  la solución sería un endpoint de lista por periodo (o que nos den el histórico de 2026 que
-  prometieron).
+- **✅ Resuelto (24/11): ya hay lista.** `/api/ultimos` devuelve los últimos **7 días**, del más
+  reciente al más antiguo, así que el motor avisa de **todos** los eventos y no solo del último.
+  Los riesgos que quedan son otros dos:
+  - **Ventana de 7 días**: lo más antiguo que eso desaparece del servicio. No afecta a los avisos
+    (se sondea cada minuto), pero sí a cualquier proceso que esté caído más de una semana.
+  - **Caída larga**: si el sondeo falla más de 7 días, ese hueco no se puede recuperar del
+    servicio (solo de la base de 2026 que el ROA tiene prometida).
 - **Duplicados** si se despliegan varios *workers*. Un solo bucle.
 - **Reavisos tras un reinicio** si el registro no es persistente.
 - **FCM no es idempotente**: dos envíos = dos notificaciones en el móvil. El control tiene que

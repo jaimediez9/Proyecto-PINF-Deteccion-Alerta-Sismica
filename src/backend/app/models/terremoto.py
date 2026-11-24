@@ -35,6 +35,20 @@ def _parsear_utc_obligatorio(texto: str) -> datetime:
     return instante
 
 
+def _esta_revisado(evento: dict) -> bool:
+    """Lee el flag ``revisado``; si no viene, lo deduce de ``mode``.
+
+    El servicio lo manda ya explícito desde que publicó ``/api/ultimos``; el
+    respaldo por ``mode`` cubre las respuestas del endpoint antiguo.
+    """
+    valor = evento.get("revisado")
+    if isinstance(valor, bool):
+        return valor
+    if valor is None:
+        return (evento.get("mode") or "").lower() == "manual"
+    return str(valor).strip().lower() in {"true", "1", "sí", "si"}
+
+
 @dataclass(frozen=True)
 class Terremoto:
     """Un terremoto publicado por el ROA (a partir del objeto ``resumen``).
@@ -54,23 +68,29 @@ class Terremoto:
     ultimaModificacion: datetime | None  # última modificación, en UTC
 
     @classmethod
-    def desde_resumen(cls, resumen: dict) -> "Terremoto":
-        """Construye un ``Terremoto`` a partir del objeto ``resumen`` del servicio.
+    def desde_evento(cls, evento: dict) -> "Terremoto":
+        """Construye un ``Terremoto`` desde un evento del servicio del ROA.
 
-        El flag de **revisado** se deduce de `mode`: el servicio marca como no
-        revisados los eventos automáticos (`mode=automatic`) y avisa de que
-        pueden cambiar o desaparecer (**RS-03**).
+        Sirve tanto para el objeto ``resumen`` de ``/api/ultimo`` y
+        ``/api/ultimo/resumen`` como para cada elemento de ``eventos`` de
+        ``/api/ultimos`` y ``/api/eventos``: traen los mismos campos.
+
+        - ``zona`` es el nombre del ROA en español (``"Mar de Alborán"``);
+          ``region`` es el nombre antiguo, en inglés, y queda como respaldo.
+        - ``revisado`` viene ya explícito; si faltara, se deduce de ``mode``
+          (**RS-03**).
+        - ``profundidad`` 0 o 10 km suele indicar que no se ha podido
+          determinar, según el propio servicio.
         """
-        modo = (resumen.get("mode") or "").lower()
         return cls(
-            identificador=resumen["id"],
-            fechaHoraUTC=_parsear_utc_obligatorio(resumen["time"]),
-            latitud=float(resumen["lat"]),
-            longitud=float(resumen["lon"]),
-            profundidad=float(resumen["depth"]),
-            magnitud=float(resumen["mag"]),
-            tipoMagnitud=resumen.get("mag_type"),
-            zona=resumen.get("region"),
-            revisado=(modo == "manual"),
-            ultimaModificacion=_parsear_utc(resumen.get("updated")),
+            identificador=evento["id"],
+            fechaHoraUTC=_parsear_utc_obligatorio(evento["time"]),
+            latitud=float(evento["lat"]),
+            longitud=float(evento["lon"]),
+            profundidad=float(evento.get("depth") or 0.0),
+            magnitud=float(evento["mag"]),
+            tipoMagnitud=evento.get("mag_type"),
+            zona=evento.get("zona") or evento.get("region"),
+            revisado=_esta_revisado(evento),
+            ultimaModificacion=_parsear_utc(evento.get("updated")),
         )

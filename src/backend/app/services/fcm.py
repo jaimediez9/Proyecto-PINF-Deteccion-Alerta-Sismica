@@ -139,6 +139,31 @@ class EnviadorFCMHttp:
         return credenciales.token
 
 
+@dataclass
+class GestorNotifs:
+    """Entrega las notificaciones al servicio de notificaciones.
+
+    Corresponde a la clase homónima del modelo de análisis (**RF-16**, **RF-18**).
+    Su única responsabilidad es **mandar**: el *qué* y el *cuándo* los decide
+    :class:`~app.services.gestor_alertas.GestorAlertas`.
+    """
+
+    enviador: EnviadorFCM
+    levels: tuple[int, ...] = MAGNITUDE_LEVELS
+    paso: float = PASO_GRADOS
+
+    def avisar(self, terremoto: Terremoto) -> list[str]:
+        """Manda un mensaje por cada condición de topics que cubra el terremoto."""
+        condiciones = build_conditions(
+            terremoto.magnitud,
+            terremoto.latitud,
+            terremoto.longitud,
+            levels=self.levels,
+            paso=self.paso,
+        )
+        return [self.enviador.enviar(construir_mensaje(c, terremoto)) for c in condiciones]
+
+
 def avisar_de(
     terremoto: Terremoto,
     enviador: EnviadorFCM,
@@ -146,13 +171,10 @@ def avisar_de(
     levels: tuple[int, ...] = MAGNITUDE_LEVELS,
     paso: float = PASO_GRADOS,
 ) -> list[str]:
-    """Avisa de un terremoto: calcula sus condiciones y manda un mensaje por cada una.
+    """Atajo de ``GestorNotifs(...).avisar(...)``.
 
-    Devuelve los identificadores devueltos por el enviador. Nota: el control de
-    "no reavisar el mismo terremoto salvo cambio apreciable de magnitud"
-    (**RF-20**) necesita estado (la base de datos) y no vive aquí.
+    Se conserva por comodidad; la pieza con nombre en el modelo es
+    :class:`GestorNotifs`. El control de "no reavisar el mismo terremoto"
+    (**RF-20**) vive en ``app.services.gestor_alertas``.
     """
-    condiciones = build_conditions(
-        terremoto.magnitud, terremoto.latitud, terremoto.longitud, levels=levels, paso=paso
-    )
-    return [enviador.enviar(construir_mensaje(condicion, terremoto)) for condicion in condiciones]
+    return GestorNotifs(enviador, levels=levels, paso=paso).avisar(terremoto)

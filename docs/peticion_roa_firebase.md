@@ -33,7 +33,7 @@ falta es **un proyecto de Firebase real** contra el que enviar.
 **Ventaja:** el proyecto queda siempre en manos del ROA; nosotros solo somos invitados.
 No hace falta crear ni ceder ninguna cuenta.
 
-### Opción 2 — Nos facilitan una cuenta de Google institucional
+### Opción 2 — Nos facilitan una cuenta de Google institucional <- PREGUNTAR AL INFORMÁTICO
 
 1. El ROA nos da una cuenta de Google (institucional o dedicada) con su contraseña.
 2. Con ella creamos el proyecto y **añadimos al ROA como propietario**.

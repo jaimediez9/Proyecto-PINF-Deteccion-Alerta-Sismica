@@ -1,0 +1,85 @@
+=====================================================================
+ GUIA DE USO - logica.py y Api.py
+=====================================================================
+ 
+ARRANCAR
+--------
+1) En logica.py rellenar IP y PUERTO (solo la IP, sin "http://";
+   el puerto entre comillas).
+2) Ejecutar:  uvicorn Api:app --reload
+3) Probar en el navegador:  http://127.0.0.1:8000/docs
+ 
+Al arrancar, el servicio lee el servidor externo cada 15 segundos
+por su cuenta. Debe estar encendido todo el rato para detectar
+terremotos nuevos.
+ 
+ 
+=====================================================================
+ Api.py - RUTAS (lo que usan otros programas)
+=====================================================================
+Direccion base: http://127.0.0.1:8000
+ 
+GET /terremotos
+  Pide      : nada
+  Devuelve  : lista con TODOS los terremotos, del mas reciente al
+              mas antiguo. [] si aun no hay datos.
+  Usar para : mostrar el listado al abrir la pantalla.
+ 
+GET /notificaciones
+  Pide      : nada
+  Devuelve  : lista con los terremotos NUEVOS (o con magnitud
+              corregida) desde la ultima vez que se pidio.
+              [] si no hay novedades (lo normal).
+  OJO       : al consultarla la lista se vacia: cada aviso se
+              entrega una sola vez.
+  Usar para : preguntar cada 5-10 s y mostrar una notificacion por
+              cada elemento recibido.
+ 
+POST /actualizar
+  Pide      : nada
+  Devuelve  : {"nuevos_detectados": 1, "terremotos": [ ... ]}
+              (0 y [] si no hay novedades o falla la lectura)
+  Usar para : forzar una lectura ya, sin esperar los 15 s.
+              Es POST: desde el navegador se prueba en /docs.
+ 
+Cada terremoto en las respuestas tiene esta forma:
+  {
+    "identificador": "roa2026xhbv",
+    "fechaHoraUTC": "2026-11-24T14:19:42.722000Z",
+    "latitud": 37.7335,
+    "longitud": -6.6568,
+    "profundidad": 10.0,
+    "magnitud": 2.1,
+    "tipoMagnitud": "M",
+    "zona": "Andalucia occidental",
+    "revisado": false,
+    "ultimaModificacion": "2026-11-24T14:21:50Z"
+  }
+ 
+ 
+=====================================================================
+ logica.py - LO QUE PUEDE USAR OTRO MODULO PYTHON
+=====================================================================
+  import logica
+ 
+logica.actualizar()
+  Pide      : nada
+  Devuelve  : lista de Terremoto con las novedades de esta lectura
+              (nuevos + magnitud cambiada). [] si no hay novedades,
+              si falla la descarga o si es la primera carga.
+  Que hace  : descarga el servidor externo y actualiza los datos.
+              Es lo que usan /actualizar y la lectura automatica.
+ 
+logica.historial
+  Lista de Terremoto, del mas reciente al mas antiguo (solo leer).
+ 
+logica.pendientes_notificar
+  Lista de Terremoto aun no entregados como notificacion (solo leer;
+  /notificaciones es quien la vacia).
+ 
+Ajustes (se cambian editando el archivo):
+  IP, PUERTO          donde esta el servidor externo
+  INTERVALO_SEGUNDOS  cada cuanto lee solo (por defecto 15)
+ 
+El resto de funciones de logica.py son internas: Api.py ya las
+llama al arrancar, no hace falta usarlas.

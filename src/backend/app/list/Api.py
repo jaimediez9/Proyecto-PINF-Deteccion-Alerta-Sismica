@@ -1,6 +1,6 @@
 import threading
 from contextlib import asynccontextmanager
-
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi import FastAPI
 import logica
 
@@ -15,7 +15,12 @@ async def al_arrancar(app: FastAPI):
 
 
 app = FastAPI(title="Servicio", lifespan=al_arrancar)
-
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],     # desarrollo: cualquier origen
+    allow_methods=["*"],     # GET, POST...
+    allow_headers=["*"],
+)
 
 @app.get("/terremotos")
 def listar_terremotos():

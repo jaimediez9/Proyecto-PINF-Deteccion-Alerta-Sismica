@@ -14,6 +14,24 @@ class Terremoto {
   );
 
   double get horas => DateTime.now().toUtc().difference(utc).inHours.toDouble();
+    // Convierte el JSON del backend en un objeto Terremoto
+  factory Terremoto.fromJson(Map<String, dynamic> j) {
+    final utc = DateTime.parse(j['fechaHoraUTC'] as String).toUtc();
+    return Terremoto(
+      j['identificador'] as String,
+      utc,
+      (j['latitud'] as num).toDouble(),
+      (j['longitud'] as num).toDouble(),
+      (j['profundidad'] as num).toDouble(),
+      (j['magnitud'] as num).toDouble(),
+      (j['tipoMagnitud'] as String?) ?? '',
+      (j['zona'] as String?) ?? 'Zona desconocida',
+      j['revisado'] as bool,
+      j['ultimaModificacion'] == null
+          ? utc
+          : DateTime.parse(j['ultimaModificacion'] as String).toUtc(),
+    );
+  }
 }
 
 class EstacionSismica {

@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:frontend/resources/models/modelos.dart';
-import 'package:frontend/resources/data/servicio_web_roa_mock.dart';
+import 'package:frontend/resources/data/servicio_web_roa.dart';
 import 'package:flutter/widgets.dart';
 
 class GestorApp extends ChangeNotifier {
-  final ServicioWebROAMock _servicio = ServicioWebROAMock();
+  final ServicioWebROA _servicio = ServicioWebROA();
 
   final ConfigUsuario config = ConfigUsuario();
 

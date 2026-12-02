@@ -12,11 +12,15 @@ class ServicioWebROA {
   bool sinConexion = false; // lo usa el interruptor "simular sin conexión" de Ajustes
 
   // Dirección del backend según dónde se ejecute la app.
+  // Se puede fijar al compilar con:
+  //   flutter build apk --dart-define=API_BASE=http://192.168.1.35:8000
+  static const String _baseFijada = String.fromEnvironment('API_BASE');
+
   static String get _baseUrl {
+    if (_baseFijada.isNotEmpty) return _baseFijada;      // la que se pase al compilar
     if (kIsWeb) return 'http://127.0.0.1:8000';        // navegador
     if (Platform.isAndroid) return 'http://10.0.2.2:8000'; // emulador Android
     return 'http://127.0.0.1:8000';                     // Windows, macOS, Linux, simulador iOS
-    // Móvil físico: pon aquí la IP de tu PC, p. ej. 'http://192.168.1.35:8000'
   }
 
   Future<List<Terremoto>> obtenerLista() async {

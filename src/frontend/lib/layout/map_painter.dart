@@ -143,9 +143,10 @@ class MapaPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     canvas.drawRect(Offset.zero & size, Paint()..color = _mar);
 
-    // Escala efectiva: la de la vista o, en la ficha, la del encuadre.
+    // Escala efectiva: la de la vista o, en la ficha, la de un encuadre de
+    // 1,6° de alto alrededor del epicentro.
     final zoomFicha =
-        focus == null ? null : size.shortestSide / (3.2 * _pxPorGrado);
+        focus == null ? null : size.height / (1.6 * _pxPorGrado);
     final k = zoomFicha ?? escala;
     final fino = 1 / k;
 
@@ -154,8 +155,13 @@ class MapaPainter extends CustomPainter {
       canvas.translate(size.width / 2, size.height / 2);
       canvas.scale(zoomFicha!);
       canvas.translate(-focus!.dx, -focus!.dy);
-      canvas.clipRect(Rect.fromLTWH(-focus!.dx, -focus!.dy,
-          size.width / zoomFicha, size.height / zoomFicha));
+      // El recorte va en coordenadas de escena (la cámara ya está aplicada), así
+      // que tiene que estar centrado en `focus`: puesto en (-focus.dx, -focus.dy)
+      // se desplazaba un cuadro entero y el mapa salía en blanco o descuadrado.
+      canvas.clipRect(Rect.fromCenter(
+          center: focus!,
+          width: size.width / zoomFicha,
+          height: size.height / zoomFicha));
     } else {
       canvas.clipRect(Offset.zero & size);
     }
@@ -164,13 +170,19 @@ class MapaPainter extends CustomPainter {
     final reja = Paint()
       ..color = _reja.withAlpha(dark ? 90 : 120)
       ..strokeWidth = fino;
+    // Se traza de sobra por los cuatro lados: el recorte se queda con lo que
+    // entra en pantalla, y así vale igual para el mapa grande (canvas del tamaño
+    // de la escena) que para la vista previa de la ficha (canvas de 200 px).
+    const generoso = 3000.0;
     for (double lon = mapaLonMin; lon <= mapaLonMax; lon++) {
       final x = proyectar(mapaLatMin, lon).dx;
-      canvas.drawLine(Offset(x, 0), Offset(x, size.height), reja);
+      canvas.drawLine(
+          Offset(x, -generoso), Offset(x, escenaMapa.height + generoso), reja);
     }
     for (double lat = mapaLatMin; lat <= mapaLatMax; lat++) {
       final y = proyectar(lat, mapaLonMin).dy;
-      canvas.drawLine(Offset(0, y), Offset(size.width, y), reja);
+      canvas.drawLine(
+          Offset(-generoso, y), Offset(escenaMapa.width + generoso, y), reja);
     }
 
     // Costa real (Natural Earth).

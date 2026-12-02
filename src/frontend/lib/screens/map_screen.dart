@@ -265,6 +265,8 @@ class _MapaPageState extends State<MapaPage> {
         ),
       );
 
+  /// Interruptor de la fila de capas («Estaciones», «Límites»): una casilla y
+  /// el texto. No es un `Switch` porque ocupa menos y cabe en una fila.
   Widget _interruptor(BuildContext context, String texto, bool valor, ValueChanged<bool> cambiar) =>
       Material(
         color: cardOf(context),
@@ -285,6 +287,7 @@ class _MapaPageState extends State<MapaPage> {
         ),
       );
 
+  /// Botón redondo de los controles del mapa (zoom, centrar, ubicación).
   Widget _botonMapa(BuildContext context, IconData icono, String ayuda, VoidCallback pulsa) =>
       FloatingActionButton.small(
         heroTag: ayuda,
@@ -331,6 +334,7 @@ class _MapaPageState extends State<MapaPage> {
     );
   }
 
+  /// Hoja inferior con los datos del epicentro tocado.
   Widget _hoja(BuildContext context, Terremoto q) => Container(
         padding: EdgeInsets.fromLTRB(16, 12, 16, 24 + huecoSistema(context)),
         decoration: BoxDecoration(

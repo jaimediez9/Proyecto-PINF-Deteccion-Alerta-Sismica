@@ -47,6 +47,8 @@ Offset proyectar(double lat, double lon) => Offset(
 /// Compatibilidad con la ficha: centro del mapa de un punto concreto.
 Offset posicionMapa(double lat, double lon) => proyectar(lat, lon);
 
+/// ¿Cae ese epicentro dentro de la ventana del mapa? Los del ROA pueden venir
+/// fuera (Argelia profunda, Atlántico): esos no se dibujan.
 bool estaEnMapa(double lat, double lon) =>
     lat >= mapaLatMin && lat <= mapaLatMax && lon >= mapaLonMin && lon <= mapaLonMax;
 
@@ -58,6 +60,8 @@ bool estaEnMapa(double lat, double lon) =>
 // Dart son perezosos) y el pintor solo los dibuja: reconstruir 10.000 segmentos
 // en cada fotograma del arrastre sí se nota.
 
+/// Convierte una lista de polilíneas [lon, lat] en un único `Path` ya
+/// proyectado. Se hace una vez por capa, no por fotograma.
 Path _trazadoDe(List<List<List<double>>> lineas) {
   final camino = Path();
   for (final linea in lineas) {
@@ -72,6 +76,8 @@ Path _trazadoDe(List<List<List<double>>> lineas) {
   return camino;
 }
 
+/// Dos capas de límites ya proyectadas: las comunidades siempre, las provincias
+/// al acercarse (ver `MapaPainter.paint`).
 final Path _trazadoComunidades = _trazadoDe(fronterasComunidades);
 final Path _trazadoProvincias = _trazadoDe(fronterasProvincias);
 
@@ -79,6 +85,10 @@ final Path _trazadoProvincias = _trazadoDe(fronterasProvincias);
 // Pintor
 // ---------------------------------------------------------------------------
 
+/// Pinta el mapa en coordenadas de escena, en este orden: mar, rejilla de un
+/// grado, costa, límites administrativos, topónimos, estaciones, seísmos y el
+/// usuario. La vista (zoom y desplazamiento) no se toca aquí: la aplica el
+/// `InteractiveViewer` de `MapaPage`.
 class MapaPainter extends CustomPainter {
   final List<Terremoto> quakes;
   final List<EstacionSismica> estaciones;

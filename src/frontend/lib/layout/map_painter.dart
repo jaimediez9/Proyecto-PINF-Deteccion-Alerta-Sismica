@@ -26,6 +26,12 @@ const double _pxPorGrado = 60;
 final double _factorLon =
     math.cos((mapaLatMin + mapaLatMax) / 2 * math.pi / 180);
 
+/// Techo de zoom del mapa. A 60, un kilómetro son ~64 px: en el enjambre de
+/// Granada los epicentros quedan separados y se pueden tocar uno a uno. Los
+/// trazos se dividen entre la escala (`fino = 1/k`), así que se ven igual de
+/// finos a cualquier aumento.
+const double escalaMaxima = 60;
+
 /// Tamaño de la escena del mapa, en píxeles lógicos.
 Size get escenaMapa => Size(
       (mapaLonMax - mapaLonMin) * _pxPorGrado * _factorLon,

@@ -52,9 +52,11 @@ class _MapaPageState extends State<MapaPage> {
       _verTodo(pantalla);
       return;
     }
+    // El techo de 20 es para un enjambre muy apretado (Granada): si no, salía
+    // a escala 6 y los epicentros quedaban pegados unos a otros.
     final s = math
         .min(pantalla.width / caja.width, pantalla.height / caja.height)
-        .clamp(0.35, 6.0);
+        .clamp(0.35, 20.0);
     _vista.value = Matrix4.identity()
       ..translate(pantalla.width / 2 - caja.center.dx * s,
           pantalla.height / 2 - caja.center.dy * s)
@@ -98,7 +100,7 @@ class _MapaPageState extends State<MapaPage> {
     final pantalla = _encuadre;
     if (pantalla == null) return;
     final actual = _escala;
-    final objetivo = (actual * factor).clamp(0.4, 8.0);
+    final objetivo = (actual * factor).clamp(0.4, escalaMaxima);
     if ((objetivo - actual).abs() < 0.001) return;
     final centro = Offset(pantalla.width / 2, pantalla.height / 2);
     _vista.value = _vista.value.clone()
@@ -152,7 +154,7 @@ class _MapaPageState extends State<MapaPage> {
                 transformationController: _vista,
                 constrained: false,
                 minScale: 0.4,
-                maxScale: 8,
+                maxScale: escalaMaxima,
                 boundaryMargin: const EdgeInsets.all(160),
                 child: SizedBox(
                   width: escenaMapa.width,

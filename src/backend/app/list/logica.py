@@ -5,6 +5,13 @@ import threading
 import time
 import requests
 
+# Cambio mínimo de magnitud para reavisar (RF-20). Lo aporta el bridge de FCM;
+# si no estuviera, se usa el mismo valor por defecto.
+try:
+    from notificador import DELTA_APRECIABLE
+except Exception:  # el servicio funciona igual sin el módulo de avisos
+    DELTA_APRECIABLE = 0.2
+
 # ---------------------------------------------------------------------------
 # CONFIGURACIÓN
 # ---------------------------------------------------------------------------
@@ -13,7 +20,9 @@ PUERTO = "20000"    # TODO: rellenar
 # CAMBIO: antes la URL tenía escrito "ip:puerto" a mano y IP/PUERTO no se usaban.
 URL_SERVICIO = f"http://{IP}:{PUERTO}/api/ultimos"
 
-INTERVALO_SEGUNDOS = 15                   # NUEVO: cada cuánto se revisa solo
+# RNF-09: el ROA pide no consultar el servicio más de una vez por minuto.
+# 60 s por defecto; se puede ajustar con la variable de entorno INTERVALO_SEGUNDOS.
+INTERVALO_SEGUNDOS = int(os.getenv("INTERVALO_SEGUNDOS", "60"))
 ARCHIVO_COPIA = os.path.join(os.path.dirname(os.path.abspath(__file__)), "copia_eventos.json")  # CAMBIO: ruta junto a este archivo, no depende de desde dónde se ejecute      # NUEVO: copia en disco para no perder datos al reiniciar
 
 # ---------------------------------------------------------------------------
@@ -38,11 +47,37 @@ def _posicion_en_historial(identificador: str) -> int:
     return -1
 
 
+def _merece_reaviso(anterior: Terremoto, nuevo: Terremoto) -> bool:
+    """RF-20: solo se reavisa si el evento se revisó **y** la magnitud cambió
+    de forma apreciable.
+
+    - Si el evento no se ha vuelto a tocar (`ultimaModificacion` igual o
+      anterior), no hay reaviso.
+    - Si la diferencia de magnitud es menor que `DELTA_APRECIABLE`, tampoco.
+    """
+    if abs(nuevo.magnitud - anterior.magnitud) < DELTA_APRECIABLE:
+        return False
+    if nuevo.ultimaModificacion is None or anterior.ultimaModificacion is None:
+        return True
+    return nuevo.ultimaModificacion > anterior.ultimaModificacion
+
+
+def _avisar(terremoto: Terremoto) -> None:
+    """Manda el aviso a FCM. Un fallo aquí no debe tumbar el servicio."""
+    try:
+        from notificador import avisar_terremoto
+
+        avisar_terremoto(terremoto)
+    except Exception as error:
+        print(f"No se pudo enviar el aviso de {terremoto.identificador}: {error}")
+
+
 # Comprueba qué terremotos del json no se han visto (y detecta cambios de magnitud)
 def procesar_terremotos(datos_json: list[dict]) -> list[Terremoto]:
     global primera_carga_hecha
-    novedades = []        # nuevos + los que han cambiado de magnitud
+    novedades = []        # nuevos + los revisados con cambio apreciable
     hubo_cambios = False  # cualquier cambio, aunque no merezca notificación
+    hay_que_avisar = False
 
     with candado:
         for dato_crudo in datos_json:
@@ -63,17 +98,28 @@ def procesar_terremotos(datos_json: list[dict]) -> list[Terremoto]:
                 eventos_crudos[id_] = dato_crudo
                 novedades.append(terremoto)
                 hubo_cambios = True
-            else:
-                # --- Ya lo conocíamos: ¿ha cambiado algo? ---
-                # NUEVO: el ROA revisa los eventos a mano y a veces cambia la magnitud
-                posicion = _posicion_en_historial(id_)
-                anterior = historial[posicion]
-                if terremoto != anterior:  # la clase Terremoto compara todos sus campos
-                    historial[posicion] = terremoto
-                    eventos_crudos[id_] = dato_crudo
-                    hubo_cambios = True
-                    if terremoto.magnitud != anterior.magnitud:
-                        novedades.append(terremoto)  # solo avisamos si cambia la magnitud
+                continue
+
+            # --- Ya lo conocíamos: ¿ha cambiado algo? ---
+            posicion = _posicion_en_historial(id_)
+            if posicion == -1:
+                # Incoherencia: está en ids_vistos pero no en historial. Se añade
+                # en vez de tocar historial[-1], que sería otro terremoto.
+                historial.append(terremoto)
+                eventos_crudos[id_] = dato_crudo
+                novedades.append(terremoto)
+                hubo_cambios = True
+                continue
+
+            anterior = historial[posicion]
+            if terremoto != anterior:  # la clase Terremoto compara todos sus campos
+                historial[posicion] = terremoto
+                eventos_crudos[id_] = dato_crudo
+                hubo_cambios = True
+                # RF-20: no se avisa ante cualquier retoque, solo ante un cambio
+                # apreciable de magnitud en un evento revisado.
+                if _merece_reaviso(anterior, terremoto):
+                    novedades.append(terremoto)
 
         # NUEVO: mantener el historial ordenado, el más reciente primero
         historial.sort(key=lambda t: t.fechaHoraUTC, reverse=True)
@@ -82,12 +128,18 @@ def procesar_terremotos(datos_json: list[dict]) -> list[Terremoto]:
         # si no, llegarían decenas de notificaciones antiguas de golpe.
         if primera_carga_hecha:
             pendientes_notificar.extend(novedades)
+            hay_que_avisar = True
         else:
             primera_carga_hecha = True
             novedades = []
 
         if hubo_cambios:
             guardar_copia()
+
+    # Fuera del candado: el envío a FCM puede tardar y no debe bloquear /terremotos.
+    if hay_que_avisar:
+        for terremoto in novedades:
+            _avisar(terremoto)
 
     return novedades
 
@@ -116,15 +168,31 @@ def actualizar() -> list[Terremoto]:
 
 
 def guardar_copia():
-    """NUEVO: guarda los json originales en disco (se llama con el candado ya cogido)."""
+    """NUEVO: guarda los json originales en disco (se llama con el candado ya cogido).
+
+    Se escribe primero en un temporal y se renombra: si el proceso se corta a
+    mitad, el fichero bueno no queda corrupto. Si el sistema no deja renombrar
+    (Windows con el archivo bloqueado), se cae a la escritura directa.
+    """
+    contenido = json.dumps(list(eventos_crudos.values()), ensure_ascii=False)
+    temporal = ARCHIVO_COPIA + ".tmp"
     try:
-        # CAMBIO: se escribe directamente en el archivo. Antes se usaba un .tmp + os.replace,
-        # que en Windows falla con "Acceso denegado" si el archivo está abierto o bloqueado
-        # por otro programa (antivirus, OneDrive, editor...).
+        with open(temporal, "w", encoding="utf-8") as f:
+            f.write(contenido)
+        os.replace(temporal, ARCHIVO_COPIA)
+        return
+    except Exception as error:
+        print(f"No se pudo escribir el temporal ({error}); se intenta directo")
+    try:
         with open(ARCHIVO_COPIA, "w", encoding="utf-8") as f:
-            json.dump(list(eventos_crudos.values()), f, ensure_ascii=False)
+            f.write(contenido)
     except Exception as error:
         print(f"No se pudo guardar la copia: {error}")
+    finally:
+        try:
+            os.remove(temporal)
+        except OSError:
+            pass
 
 
 def cargar_copia():

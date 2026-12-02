@@ -56,8 +56,32 @@ class ServicioAvisos {
     }
   }
 
+  /// Cola de sincronizaciones.
+  ///
+  /// Cada toque de un ajuste llama aquí, y el slider de magnitud dispara
+  /// decenas de avisos mientras se arrastra. Sin cola, esas llamadas corren a
+  /// la vez: dos de ellas leen el mismo `_suscritos` viejo, se dan de alta y de
+  /// baja de los mismos topics en orden distinto según cuál termine antes, y el
+  /// dispositivo acaba suscrito a lo que no toca. De ahí que a veces fuera bien
+  /// y a veces no.
+  Future<void> _cola = Future<void>.value();
+
   /// Aplica los topics que corresponden a la configuración actual.
-  Future<void> aplicar(ConfigUsuario config) async {
+  ///
+  /// Las llamadas se encadenan: cada una espera a que termine la anterior y
+  /// recalcula los topics con la configuración vigente en ese momento.
+  Future<void> aplicar(ConfigUsuario config) {
+    _cola = _cola.then((_) async {
+      try {
+        await _sincronizar(config);
+      } catch (error) {
+        debugPrint('No se pudieron aplicar los avisos: $error');
+      }
+    });
+    return _cola;
+  }
+
+  Future<void> _sincronizar(ConfigUsuario config) async {
     if (!_listo) return;
 
     final deseados = topicsPara(config);

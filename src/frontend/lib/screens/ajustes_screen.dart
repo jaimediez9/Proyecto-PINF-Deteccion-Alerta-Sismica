@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:frontend/resources/domain/gestor_app.dart';
 import 'package:frontend/resources/models/modelos.dart';
 import 'package:frontend/resources/theme/app_theme.dart';
-import 'package:frontend/resources/legal_text.dart';
 import 'package:frontend/screens/info_screen.dart';
 
 // ---------- Ajustes ----------
@@ -44,14 +43,24 @@ class AjustesPage extends StatelessWidget {
                     value: c.sonido,
                     onChanged: c.avisos ? (v) => gestor.cambiar(() => c.sonido = v) : null),
                 ListTile(
-                    title: Text('Magnitud mínima: ${c.magAvisos.toStringAsFixed(1)}'),
-                    subtitle: Slider(
-                        value: c.magAvisos,
-                        min: 0,
-                        max: 6,
-                        divisions: 12,
-                        label: c.magAvisos.toStringAsFixed(1),
-                        onChanged: c.avisos ? (v) => gestor.cambiar(() => c.magAvisos = v) : null)),
+                    title: Text('Avisar de sismos de magnitud ≥ '
+                        '${c.magAvisos.clamp(1.0, 3.0).toStringAsFixed(1)}'),
+                    subtitle: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Slider(
+                          value: c.magAvisos.clamp(1.0, 3.0),
+                          min: 1,
+                          max: 3,
+                          divisions: 2,
+                          label: c.magAvisos.clamp(1.0, 3.0).toStringAsFixed(1),
+                          onChanged: c.avisos ? (v) => gestor.cambiar(() => c.magAvisos = v) : null),
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 4),
+                        child: Text(
+                            'Comunica tres niveles fijos (≥1, ≥2 y ≥3): no hay avisos '
+                            'más finos que eso.',
+                            style: TextStyle(fontSize: 12, color: mutedOf(context))),
+                      ),
+                    ])),
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 16),
                   child: SegmentedButton<TipoZona>(

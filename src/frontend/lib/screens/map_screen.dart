@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:frontend/resources/domain/gestor_app.dart';
 import 'package:frontend/resources/models/modelos.dart';
@@ -16,6 +18,103 @@ class _MapaPageState extends State<MapaPage> {
   bool estaciones = true;
   Terremoto? sel;
 
+  /// La leyenda ocupa media pantalla en un móvil: empieza recogida y se abre
+  /// al tocarla.
+  bool _leyenda = false;
+
+  /// Zoom y desplazamiento del mapa.
+  final TransformationController _vista = TransformationController();
+  Size? _encuadre;
+
+  @override
+  void dispose() {
+    _vista.dispose();
+    super.dispose();
+  }
+
+  double get _escala => _vista.value.getMaxScaleOnAxis();
+
+  /// Cámara inicial: encuadra los seísmos que hay ahora, no toda la ventana.
+  ///
+  /// Es lo que hace cualquier mapa: abrir donde están los datos. Si no hay
+  /// seísmos, se ve la ventana geográfica completa.
+  void _encajar(Size pantalla) {
+    final caja = _cajaDeSismos();
+    if (caja == null) {
+      _verTodo(pantalla);
+      return;
+    }
+    final s = math
+        .min(pantalla.width / caja.width, pantalla.height / caja.height)
+        .clamp(0.35, 6.0);
+    _vista.value = Matrix4.identity()
+      ..translate(pantalla.width / 2 - caja.center.dx * s,
+          pantalla.height / 2 - caja.center.dy * s)
+      ..scale(s);
+  }
+
+  /// Ventana geográfica completa, encajada en la pantalla.
+  void _verTodo(Size pantalla) {
+    final escena = escenaMapa;
+    final s = math.min(pantalla.width / escena.width, pantalla.height / escena.height);
+    _vista.value = Matrix4.identity()
+      ..translate((pantalla.width - escena.width * s) / 2,
+          (pantalla.height - escena.height * s) / 2)
+      ..scale(s);
+  }
+
+  /// Rectángulo que contiene los seísmos visibles, con margen y sin salirse de
+  /// la ventana del mapa.
+  Rect? _cajaDeSismos() {
+    final dentro = gestor.filtrados.where((q) => estaEnMapa(q.lat, q.lon)).toList();
+    if (dentro.isEmpty) return null;
+    var latMin = 90.0, latMax = -90.0, lonMin = 180.0, lonMax = -180.0;
+    for (final q in dentro) {
+      latMin = math.min(latMin, q.lat);
+      latMax = math.max(latMax, q.lat);
+      lonMin = math.min(lonMin, q.lon);
+      lonMax = math.max(lonMax, q.lon);
+    }
+    const margen = 1.4; // grados de aire alrededor
+    latMin = math.max(mapaLatMin, latMin - margen);
+    latMax = math.min(mapaLatMax, latMax + margen);
+    lonMin = math.max(mapaLonMin, lonMin - margen);
+    lonMax = math.min(mapaLonMax, lonMax + margen);
+    final a = proyectar(latMax, lonMin);
+    final b = proyectar(latMin, lonMax);
+    return Rect.fromPoints(a, b);
+  }
+
+  /// Zoom manteniendo quieto el centro de la pantalla.
+  void _zoom(double factor) {
+    final pantalla = _encuadre;
+    if (pantalla == null) return;
+    final actual = _escala;
+    final objetivo = (actual * factor).clamp(0.4, 8.0);
+    if ((objetivo - actual).abs() < 0.001) return;
+    final centro = Offset(pantalla.width / 2, pantalla.height / 2);
+    _vista.value = _vista.value.clone()
+      ..translate(centro.dx, centro.dy)
+      ..scale(objetivo / actual)
+      ..translate(-centro.dx, -centro.dy);
+  }
+
+  /// El toque llega ya en coordenadas de la escena, así que el zoom no lo
+  /// descoloca: no hay que convertir nada a mano.
+  void _tocar(Offset punto) {
+    final radio = math.max(12.0, 26 / _escala);
+    Terremoto? mejor;
+    var distancia = radio;
+    for (final q in gestor.filtrados.where((q) => estaEnMapa(q.lat, q.lon))) {
+      final d = (proyectar(q.lat, q.lon) - punto).distance;
+      if (d < distancia) {
+        distancia = d;
+        mejor = q;
+      }
+    }
+    setState(() => sel = mejor);
+  }
+
   @override
   Widget build(BuildContext context) {
     final dark = Theme.of(context).brightness == Brightness.dark;
@@ -28,30 +127,40 @@ class _MapaPageState extends State<MapaPage> {
             onPressed: () => Navigator.pop(context)),
       ]),
       body: LayoutBuilder(builder: (context, box) {
-        final size = Size(box.maxWidth, box.maxHeight);
-        final fit = MapFit(size);
+        final pantalla = Size(box.maxWidth, box.maxHeight);
+        if (_encuadre != pantalla) {
+          _encuadre = pantalla;
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted) _encajar(pantalla);
+          });
+        }
         return Stack(children: [
           Positioned.fill(
-            child: GestureDetector(
-              onTapUp: (d) {
-                final p = fit.toMap(d.localPosition);
-                Terremoto? best;
-                double bd = 26;
-                for (final q in quakes.where((q) => estaEnMapa(q.lat, q.lon))) {
-                  final dist = (posicionMapa(q.lat, q.lon) - p).distance;
-                  if (dist < bd) {
-                    bd = dist;
-                    best = q;
-                  }
-                }
-                setState(() => sel = best);
-              },
-              child: Semantics(
-                label: 'Mapa con ${quakes.length} epicentros',
-                child: CustomPaint(
-                  painter: MapaPainter(quakes, gestor.estaciones, estaciones, dark,
-                      selId: sel?.id,
-                      usuario: null),
+            child: ColoredBox(
+              color: dark ? const Color(0xFF0B1B2E) : const Color(0xFFD6E6F2),
+              child: InteractiveViewer(
+                transformationController: _vista,
+                constrained: false,
+                minScale: 0.4,
+                maxScale: 8,
+                boundaryMargin: const EdgeInsets.all(160),
+                child: SizedBox(
+                  width: escenaMapa.width,
+                  height: escenaMapa.height,
+                  child: GestureDetector(
+                    onTapUp: (d) => _tocar(d.localPosition),
+                    child: AnimatedBuilder(
+                      animation: _vista,
+                      builder: (context, _) => Semantics(
+                        label: 'Mapa con ${quakes.length} epicentros',
+                        child: CustomPaint(
+                          size: escenaMapa,
+                          painter: MapaPainter(quakes, gestor.estaciones, estaciones, dark,
+                              selId: sel?.id, escala: _escala, usuario: null),
+                        ),
+                      ),
+                    ),
+                  ),
                 ),
               ),
             ),
@@ -77,8 +186,26 @@ class _MapaPageState extends State<MapaPage> {
               ),
             ),
           ),
-          Positioned(right: 12, top: 12, child: _leyenda(context)),
-          const Positioned(left: 12, bottom: 12, child: _AvisoMapaEsquematico()),
+          Positioned(
+              right: 12,
+              top: 12,
+              child: _leyenda
+                  ? GestureDetector(onTap: () => setState(() => _leyenda = false), child: _leyendaAbierta(context))
+                  : _botonMapa(context, Icons.legend_toggle, 'Leyenda', () => setState(() => _leyenda = true))),
+          const Positioned(left: 12, bottom: 12, child: _AvisoMapa()),
+          // Zoom
+          Positioned(
+            right: 12,
+            bottom: sel == null ? 84 : 250,
+            child: Column(children: [
+              _botonMapa(context, Icons.add, 'Acercar', () => _zoom(1.6)),
+              const SizedBox(height: 8),
+              _botonMapa(context, Icons.remove, 'Alejar', () => _zoom(1 / 1.6)),
+              const SizedBox(height: 8),
+              _botonMapa(context, Icons.center_focus_strong, 'Ver todo el mapa',
+                  () => _verTodo(_encuadre ?? pantalla)),
+            ]),
+          ),
           Positioned(
             right: 12,
             bottom: sel == null ? 24 : 190,
@@ -93,14 +220,25 @@ class _MapaPageState extends State<MapaPage> {
               child: const Icon(Icons.my_location),
             ),
           ),
-          if (sel != null)
-            Positioned(left: 0, right: 0, bottom: 0, child: _hoja(context, sel!)),
+          if (sel != null) Positioned(left: 0, right: 0, bottom: 0, child: _hoja(context, sel!)),
         ]);
       }),
     );
   }
 
-  Widget _leyenda(BuildContext context) {
+  Widget _botonMapa(BuildContext context, IconData icono, String ayuda, VoidCallback pulsa) =>
+      FloatingActionButton.small(
+        heroTag: ayuda,
+        backgroundColor: cardOf(context),
+        // navy sobre tarjeta oscura no se ve: en tema oscuro el icono va claro.
+        foregroundColor:
+            Theme.of(context).brightness == Brightness.dark ? Colors.white70 : navy,
+        tooltip: ayuda,
+        onPressed: pulsa,
+        child: Icon(icono, size: 20),
+      );
+
+  Widget _leyendaAbierta(BuildContext context) {
     Widget fila(Color c, String t) => Padding(
           padding: const EdgeInsets.only(bottom: 6),
           child: Row(mainAxisSize: MainAxisSize.min, children: [
@@ -171,10 +309,13 @@ class _MapaPageState extends State<MapaPage> {
       );
 }
 
-// ---------- Ficha ----------
-
-class _AvisoMapaEsquematico extends StatelessWidget {
-  const _AvisoMapaEsquematico();
+class _AvisoMapa extends StatelessWidget {
+  const _AvisoMapa();
   @override
-  Widget build(BuildContext context) => Container(padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7), decoration: BoxDecoration(color: cardOf(context).withOpacity(.92), borderRadius: BorderRadius.circular(10)), child: const Text('Mapa esquemático · no apto para localización precisa', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w600)));
+  Widget build(BuildContext context) => Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+      decoration: BoxDecoration(
+          color: cardOf(context).withOpacity(.92), borderRadius: BorderRadius.circular(10)),
+      child: const Text('Mapa de referencia · no apto para localización precisa',
+          style: TextStyle(fontSize: 10, fontWeight: FontWeight.w600)));
 }

@@ -1,45 +1,75 @@
 import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
+import 'package:frontend/resources/data/costa.dart';
 import 'package:frontend/resources/models/modelos.dart';
 import 'package:frontend/resources/theme/app_theme.dart';
 
-// Proyección lineal aproximada para el mapa esquemático de demostración.
-// El mapa geográfico definitivo deberá usar un proveedor cartográfico autorizado.
-Offset posicionMapa(double latitud, double longitud) =>
-    Offset((longitud + 10) * 26, (44 - latitud) * 40);
-bool estaEnMapa(double latitud, double longitud) =>
-    latitud >= 30 && latitud <= 44 && longitud >= -10 && longitud <= 5;
+// ---------------------------------------------------------------------------
+// Ventana geográfica y proyección
+// ---------------------------------------------------------------------------
+//
+// El mapa cubre la zona que publica el ROA. Se dibuja en una "escena" de tamaño
+// fijo y la vista (zoom y desplazamiento) la aplica InteractiveViewer, así que
+// el pintor siempre trabaja en las mismas coordenadas y no hay que recalcular
+// nada al mover el mapa.
+//
+// La proyección es equirectangular corregida por el coseno de la latitud media:
+// con 17° de lado el error frente a una proyección conforme es despreciable y
+// el código se queda en una multiplicación.
 
-class MapFit {
-  final double s, dx, dy;
-  MapFit(Size z)
-      : s = math.max(z.width / 390, z.height / 560),
-        dx = (z.width - 390 * math.max(z.width / 390, z.height / 560)) / 2,
-        dy = (z.height - 560 * math.max(z.width / 390, z.height / 560)) / 2;
-  Offset toScreen(Offset p) => Offset(p.dx * s + dx, p.dy * s + dy);
-  Offset toMap(Offset p) => Offset((p.dx - dx) / s, (p.dy - dy) / s);
-}
+const double mapaLonMin = -11, mapaLonMax = 6;
+const double mapaLatMin = 28, mapaLatMax = 45;
+
+const double _pxPorGrado = 60;
+final double _factorLon =
+    math.cos((mapaLatMin + mapaLatMax) / 2 * math.pi / 180);
+
+/// Tamaño de la escena del mapa, en píxeles lógicos.
+Size get escenaMapa => Size(
+      (mapaLonMax - mapaLonMin) * _pxPorGrado * _factorLon,
+      (mapaLatMax - mapaLatMin) * _pxPorGrado,
+    );
+
+/// Pasa latitud/longitud a coordenadas de la escena.
+Offset proyectar(double lat, double lon) => Offset(
+      (lon - mapaLonMin) * _pxPorGrado * _factorLon,
+      (mapaLatMax - lat) * _pxPorGrado,
+    );
+
+/// Compatibilidad con la ficha: centro del mapa de un punto concreto.
+Offset posicionMapa(double lat, double lon) => proyectar(lat, lon);
+
+bool estaEnMapa(double lat, double lon) =>
+    lat >= mapaLatMin && lat <= mapaLatMax && lon >= mapaLonMin && lon <= mapaLonMax;
+
+// ---------------------------------------------------------------------------
+// Pintor
+// ---------------------------------------------------------------------------
 
 class MapaPainter extends CustomPainter {
   final List<Terremoto> quakes;
   final List<EstacionSismica> estaciones;
   final bool verEstaciones, dark;
-  final Offset? focus, usuario;
-  final String? selId;
-  MapaPainter(this.quakes, this.estaciones, this.verEstaciones, this.dark,
-      {this.focus, this.usuario, this.selId});
 
-  static const _espana = [
-    Offset(37.5, 91), Offset(70, 69.3), Offset(145, 75.5), Offset(225, 78.6), Offset(350, 112.7),
-    Offset(350, 125.1), Offset(292.5, 153), Offset(275, 184), Offset(262.5, 202.6), Offset(275, 221.2),
-    Offset(252.5, 258.4), Offset(217.5, 286.3), Offset(160, 286.3), Offset(130, 308),
-    Offset(112.5, 289.4), Offset(85, 270.8), Offset(47.5, 277), Offset(50, 224.3),
-    Offset(32.5, 221.2), Offset(47.5, 177.8), Offset(50, 122),
-  ];
-  static const _marruecos = [
-    Offset(0, 470), Offset(100, 370), Offset(122.5, 314), Offset(137.5, 311), Offset(220, 336),
-    Offset(295, 295.6), Offset(390, 280), Offset(390, 560), Offset(0, 560),
-  ];
+  /// Si no es nulo, el mapa se centra en ese punto y hace zoom (ficha).
+  final Offset? focus;
+  final Offset? usuario;
+  final String? selId;
+
+  /// Escala a la que se está viendo la escena. Sirve para que los textos y las
+  /// marcas conserven su tamaño en pantalla al hacer zoom.
+  final double escala;
+
+  MapaPainter(this.quakes, this.estaciones, this.verEstaciones, this.dark,
+      {this.focus, this.usuario, this.selId, this.escala = 1});
+
+  Color get _mar => dark ? const Color(0xFF0B1B2E) : const Color(0xFFD6E6F2);
+  Color get _tierra => dark ? const Color(0xFF26323F) : const Color(0xFFF3F1EA);
+  Color get _borde =>
+      dark ? const Color(0xFF475569) : const Color(0xFFB9C4C9);
+  Color get _reja =>
+      dark ? const Color(0xFF16304B) : const Color(0xFFBFD3E2);
 
   Color _edad(double h) => h < 24
       ? const Color(0xFFDC2626)
@@ -49,115 +79,165 @@ class MapaPainter extends CustomPainter {
               ? const Color(0xFFFACC15)
               : const Color(0xFF94A3B8);
 
-  void _texto(Canvas c, String t, Offset p, double fs) {
+  void _texto(Canvas c, String t, Offset p, double fs, {Color? color}) {
     final tp = TextPainter(
         text: TextSpan(
             text: t,
             style: TextStyle(
                 fontSize: fs,
                 fontWeight: FontWeight.w600,
-                color: dark ? const Color(0xFF94A3B8) : const Color(0xFF64748B))),
+                letterSpacing: fs * 0.04,
+                color: color ??
+                    (dark ? const Color(0xFF7D8FA3) : const Color(0xFF7A8794)))),
         textDirection: TextDirection.ltr)
       ..layout();
-    tp.paint(c, p);
+    tp.paint(c, p - Offset(tp.width / 2, tp.height / 2));
   }
 
   @override
   void paint(Canvas canvas, Size size) {
-    canvas.drawRect(Offset.zero & size, Paint()..color = dark ? const Color(0xFF0B1B2E) : const Color(0xFFD6E6F2));
+    canvas.drawRect(Offset.zero & size, Paint()..color = _mar);
+
+    // Escala efectiva: la de la vista o, en la ficha, la del encuadre.
+    final zoomFicha =
+        focus == null ? null : size.shortestSide / (3.2 * _pxPorGrado);
+    final k = zoomFicha ?? escala;
+    final fino = 1 / k;
+
     canvas.save();
-    canvas.clipRect(Offset.zero & size);
     if (focus != null) {
-      final fit = MapFit(size);
-      final s = fit.s * 2.4;
       canvas.translate(size.width / 2, size.height / 2);
-      canvas.scale(s);
+      canvas.scale(zoomFicha!);
       canvas.translate(-focus!.dx, -focus!.dy);
+      canvas.clipRect(Rect.fromLTWH(-focus!.dx, -focus!.dy,
+          size.width / zoomFicha, size.height / zoomFicha));
     } else {
-      final fit = MapFit(size);
-      canvas.translate(fit.dx, fit.dy);
-      canvas.scale(fit.s);
+      canvas.clipRect(Offset.zero & size);
     }
-    final grid = Paint()
-      ..color = dark ? const Color(0xFF16304B) : const Color(0xFFB9CFE0)
-      ..strokeWidth = 1;
-    for (double y = 0; y <= 560; y += 62) {
-      canvas.drawLine(Offset(0, y), Offset(390, y), grid);
+
+    // Rejilla de un grado.
+    final reja = Paint()
+      ..color = _reja.withAlpha(dark ? 90 : 120)
+      ..strokeWidth = fino;
+    for (double lon = mapaLonMin; lon <= mapaLonMax; lon++) {
+      final x = proyectar(mapaLatMin, lon).dx;
+      canvas.drawLine(Offset(x, 0), Offset(x, size.height), reja);
     }
-    for (double x = 20; x <= 390; x += 50) {
-      canvas.drawLine(Offset(x, 0), Offset(x, 560), grid);
+    for (double lat = mapaLatMin; lat <= mapaLatMax; lat++) {
+      final y = proyectar(lat, mapaLonMin).dy;
+      canvas.drawLine(Offset(0, y), Offset(size.width, y), reja);
     }
-    final tierra = Paint()..color = dark ? const Color(0xFF26323F) : const Color(0xFFF3F1EA);
+
+    // Costa real (Natural Earth).
+    final tierra = Paint()..color = _tierra;
     final borde = Paint()
       ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.2
-      ..color = dark ? const Color(0xFF475569) : const Color(0xFFBEB6A2);
-    for (final pts in [_espana, _marruecos]) {
-      final p = Path()..addPolygon(pts, true);
-      canvas.drawPath(p, pts == _marruecos ? (Paint()..color = dark ? const Color(0xFF212C38) : const Color(0xFFECE9DF)) : tierra);
-      canvas.drawPath(p, borde);
+      ..strokeWidth = 1.1 * fino
+      ..color = _borde;
+    for (final anillo in costa) {
+      if (anillo.isEmpty) continue;
+      final camino = Path();
+      var primero = true;
+      for (final punto in anillo) {
+        final p = proyectar(punto[1], punto[0]);
+        if (primero) {
+          camino.moveTo(p.dx, p.dy);
+          primero = false;
+        } else {
+          camino.lineTo(p.dx, p.dy);
+        }
+      }
+      camino.close();
+      canvas.drawPath(camino, tierra);
+      canvas.drawPath(camino, borde);
     }
-    for (final e in const [
-      Rect.fromLTWH(331, 188, 28, 16), Rect.fromLTWH(367, 180, 14, 8), Rect.fromLTWH(304, 212, 12, 8)
-    ]) {
-      canvas.drawOval(e, tierra);
-      canvas.drawOval(e, borde);
-    }
-    _texto(canvas, 'ESPAÑA', const Offset(150, 150), 10);
-    _texto(canvas, 'MARRUECOS', const Offset(200, 430), 10);
-    _texto(canvas, 'Mar Mediterráneo', const Offset(290, 252), 10);
-    _texto(canvas, 'Océano Atlántico', const Offset(8, 340), 10);
+
+    // Nombres. Se dibujan grandes en la escena y se dividen por el zoom para
+    // que en pantalla midan siempre lo mismo.
+    final fs = 11 / k;
+    _texto(canvas, 'ESPAÑA', proyectar(39.6, -4.8), fs);
+    _texto(canvas, 'MARRUECOS', proyectar(32.6, -6.4), fs);
+    _texto(canvas, 'ARGELIA', proyectar(35.2, 4.5), fs);
+    _texto(canvas, 'Mar Mediterráneo', proyectar(36.1, 2.2), fs * 0.92);
+    _texto(canvas, 'Océano Atlántico', proyectar(35.2, -8.0), fs * 0.85);
+    _texto(canvas, 'Golfo de Cádiz', proyectar(35.9, -7.6), fs * 0.85);
 
     if (verEstaciones) {
       for (final e in estaciones.where((e) => estaEnMapa(e.latitud, e.longitud))) {
-        final punto = posicionMapa(e.latitud, e.longitud);
+        final punto = proyectar(e.latitud, e.longitud);
+        final r = 6 * fino;
         final p = Path()
-          ..moveTo(punto.dx, punto.dy - 7)
-          ..lineTo(punto.dx + 6, punto.dy + 5)
-          ..lineTo(punto.dx - 6, punto.dy + 5)
+          ..moveTo(punto.dx, punto.dy - r)
+          ..lineTo(punto.dx + r * 0.85, punto.dy + r * 0.7)
+          ..lineTo(punto.dx - r * 0.85, punto.dy + r * 0.7)
           ..close();
         canvas.drawPath(p, Paint()..color = navy);
-        canvas.drawPath(p, Paint()
-          ..style = PaintingStyle.stroke
-          ..color = Colors.white
-          ..strokeWidth = 1.5);
+        canvas.drawPath(
+            p,
+            Paint()
+              ..style = PaintingStyle.stroke
+              ..strokeWidth = 1.4 * fino
+              ..color = Colors.white);
       }
     }
+
     for (final q in quakes.where((q) => estaEnMapa(q.lat, q.lon))) {
-      final punto = posicionMapa(q.lat, q.lon);
-      final r = 3 + q.mag * 3;
+      final punto = proyectar(q.lat, q.lon);
+      final r = (3 + q.mag * 2.6) * fino;
       final col = _edad(q.horas);
       canvas.drawCircle(punto, r, Paint()..color = col.withAlpha(215));
       if (q.revisado) {
-        canvas.drawCircle(punto, r, Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 1.5
-          ..color = Colors.black54);
+        canvas.drawCircle(
+            punto,
+            r,
+            Paint()
+              ..style = PaintingStyle.stroke
+              ..strokeWidth = 1.5 * fino
+              ..color = Colors.black54);
       } else {
-        final dashed = Paint()..style = PaintingStyle.stroke..strokeWidth = 1.6..color = Colors.black54;
-        final bounds = Rect.fromCircle(center: punto, radius: r + 2);
+        // Sin revisar: aro discontinuo, como en la leyenda.
+        final trazo = Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1.5 * fino
+          ..color = Colors.black54;
+        final bounds = Rect.fromCircle(center: punto, radius: r + 2 * fino);
         for (var i = 0; i < 12; i++) {
-          canvas.drawArc(bounds, i * math.pi / 6, math.pi / 12, false, dashed);
+          canvas.drawArc(bounds, i * math.pi / 6, math.pi / 12, false, trazo);
         }
       }
       if (q.id == selId || focus != null) {
-        canvas.drawCircle(punto, r + 7, Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 1.5
-          ..color = col);
+        canvas.drawCircle(
+            punto,
+            r + 6 * fino,
+            Paint()
+              ..style = PaintingStyle.stroke
+              ..strokeWidth = 1.5 * fino
+              ..color = col);
       }
     }
+
     if (usuario != null) {
-      canvas.drawCircle(usuario!, 6, Paint()..color = azul);
-      canvas.drawCircle(usuario!, 6, Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 2
-        ..color = Colors.white);
+      canvas.drawCircle(usuario!, 6 * fino, Paint()..color = azul);
+      canvas.drawCircle(
+          usuario!,
+          6 * fino,
+          Paint()
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 2 * fino
+            ..color = Colors.white);
     }
+
     canvas.restore();
   }
 
   @override
-  bool shouldRepaint(covariant MapaPainter o) => true;
+  bool shouldRepaint(covariant MapaPainter o) =>
+      o.quakes != quakes ||
+      o.estaciones != estaciones ||
+      o.verEstaciones != verEstaciones ||
+      o.dark != dark ||
+      o.selId != selId ||
+      o.usuario != usuario ||
+      o.focus != focus ||
+      (o.escala - escala).abs() > 0.001;
 }
-

@@ -98,11 +98,42 @@ ventana completa. Se descartaron las dos alternativas obvias: «contener» deja
 franjas de mar sin rejilla a los lados y «cubrir» se come media península en una
 pantalla de móvil.
 
-## 5. Capas del pintor
+## 5. Límites administrativos
 
-En orden: mar → rejilla de 1° → costa (relleno + borde) → nombres (ESPAÑA,
-MARRUECOS, ARGELIA, Mar Mediterráneo, Océano Atlántico, Golfo de Cádiz) →
-estaciones (triángulos, demo) → seísmos → usuario.
+`lib/resources/data/fronteras.dart` (172 KB) trae dos capas, generadas por
+`tools/generar_fronteras.py` a partir de Natural Earth 10m
+`ne_10m_admin_1_states_provinces` (dominio público):
+
+- **Comunidades autónomas** (17 + Ceuta y Melilla): se obtienen **disolviendo**
+  con shapely las provincias que las forman, porque Natural Earth no las trae
+  como capa propia. Se dibujan siempre, con trazo de 1,3.
+- **Provincias** españolas y divisiones de primer nivel de Portugal, Marruecos,
+  Francia y Argelia: trazo fino, y **solo a partir de 1,25 de zoom**, porque en
+  la vista general son ruido.
+
+Los nombres de las comunidades aparecen a partir de 1,6 de zoom, en el punto
+representativo de cada una.
+
+Los trazados se construyen **una sola vez** (`final` de nivel superior, que en
+Dart es perezoso) y el pintor solo los dibuja: son ~10.000 segmentos y
+reconstruirlos en cada fotograma del arrastre se nota.
+
+Para regenerarlos (si cambia la ventana o el nivel de detalle):
+
+```bash
+/tmp/geoenv/bin/python tools/generar_fronteras.py
+```
+
+Los nombres de provincia del mapa `COMUNIDADES` del script están contrastados
+con el dataset: si se escribe mal uno, el script falla en vez de dibujar la
+comunidad incompleta.
+
+## 6. Capas del pintor
+
+En orden: mar → rejilla de 1° → costa (relleno + borde) → **límites
+administrativos** → nombres (ESPAÑA, MARRUECOS, ARGELIA, Mar Mediterráneo,
+Océano Atlántico, Golfo de Cádiz, y las comunidades al acercarse) → estaciones
+(triángulos, demo) → seísmos → usuario.
 
 Los seísmos se colorean por antigüedad, igual que la leyenda:
 
@@ -116,7 +147,13 @@ Los seísmos se colorean por antigüedad, igual que la leyenda:
 El radio crece con la magnitud (`3 + mag * 2,6`). Revisado = aro continuo;
 provisional = aro discontinuo de 12 arcos, como en la leyenda.
 
-## 6. Controles y barra del sistema
+## 7. Controles, periodo y barra del sistema
+
+El mapa tiene su **propio selector de periodo** (24 h / 7 días / 30 días),
+inicializado con el de la portada pero independiente: se puede mirar la última
+semana sin cambiar el filtro de la lista. Al cambiarlo, la cámara se reencuadra
+sobre los seísmos de ese periodo. La magnitud mínima y la zona sí se comparten,
+porque son el mismo filtro de datos (`gestor.filtradosCon(periodo)`).
 
 Todo control colocado a distancia fija del borde suma `huecoSistema(context)`
 (`MediaQuery.viewPadding.bottom`), porque con los tres botones de Android la
@@ -127,7 +164,7 @@ sigue a sangre; solo suben los controles.
 La leyenda empieza **recogida** (un botón `legend_toggle`) porque abierta ocupa
 media pantalla en un móvil.
 
-## 7. Qué no hace
+## 8. Qué no hace
 
 - No descarga teselas: no hay mapa mundial ni detalle por debajo de ~450 m.
 - No hay escala gráfica ni coordenadas en pantalla.
@@ -136,7 +173,7 @@ media pantalla en un móvil.
 - No se puede girar el mapa ni inclinarlo, a propósito: para leer epicentros
   solo estorba.
 
-## 8. Cómo se comprobó
+## 9. Cómo se comprobó
 
 - `flutter analyze` limpio y `flutter test` en verde, incluido
   `test/hueco_sistema_test.dart`, que simula un móvil de 390×844 con 48 px de

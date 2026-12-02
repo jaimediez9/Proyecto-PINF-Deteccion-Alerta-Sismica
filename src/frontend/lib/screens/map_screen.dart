@@ -16,6 +16,14 @@ class MapaPage extends StatefulWidget {
 
 class _MapaPageState extends State<MapaPage> {
   bool estaciones = true;
+
+  /// Límites administrativos (comunidades y, al acercarse, provincias).
+  bool _limites = true;
+
+  /// El mapa tiene su propio periodo: no obliga a cambiarlo en la portada
+  /// para ver la última semana.
+  Periodo _periodo = gestor.periodo;
+
   Terremoto? sel;
 
   /// La leyenda ocupa media pantalla en un móvil: empieza recogida y se abre
@@ -66,7 +74,7 @@ class _MapaPageState extends State<MapaPage> {
   /// Rectángulo que contiene los seísmos visibles, con margen y sin salirse de
   /// la ventana del mapa.
   Rect? _cajaDeSismos() {
-    final dentro = gestor.filtrados.where((q) => estaEnMapa(q.lat, q.lon)).toList();
+    final dentro = gestor.filtradosCon(_periodo).where((q) => estaEnMapa(q.lat, q.lon)).toList();
     if (dentro.isEmpty) return null;
     var latMin = 90.0, latMax = -90.0, lonMin = 180.0, lonMax = -180.0;
     for (final q in dentro) {
@@ -105,7 +113,7 @@ class _MapaPageState extends State<MapaPage> {
     final radio = math.max(12.0, 26 / _escala);
     Terremoto? mejor;
     var distancia = radio;
-    for (final q in gestor.filtrados.where((q) => estaEnMapa(q.lat, q.lon))) {
+    for (final q in gestor.filtradosCon(_periodo).where((q) => estaEnMapa(q.lat, q.lon))) {
       final d = (proyectar(q.lat, q.lon) - punto).distance;
       if (d < distancia) {
         distancia = d;
@@ -118,7 +126,7 @@ class _MapaPageState extends State<MapaPage> {
   @override
   Widget build(BuildContext context) {
     final dark = Theme.of(context).brightness == Brightness.dark;
-    final quakes = gestor.filtrados;
+    final quakes = gestor.filtradosCon(_periodo);
     return Scaffold(
       appBar: AppBar(title: const Text('Mapa de terremotos'), actions: [
         IconButton(
@@ -158,7 +166,10 @@ class _MapaPageState extends State<MapaPage> {
                         child: CustomPaint(
                           size: escenaMapa,
                           painter: MapaPainter(quakes, gestor.estaciones, estaciones, dark,
-                              selId: sel?.id, escala: _escala, usuario: null),
+                              selId: sel?.id,
+                              escala: _escala,
+                              usuario: null,
+                              verLimites: _limites),
                         ),
                       ),
                     ),
@@ -170,23 +181,17 @@ class _MapaPageState extends State<MapaPage> {
           Positioned(
             left: 12,
             top: 12,
-            child: Material(
-              color: cardOf(context),
-              elevation: 2,
-              borderRadius: BorderRadius.circular(20),
-              child: InkWell(
-                borderRadius: BorderRadius.circular(20),
-                onTap: () => setState(() => estaciones = !estaciones),
-                child: Padding(
-                  padding: const EdgeInsets.only(left: 4, right: 12),
-                  child: Row(mainAxisSize: MainAxisSize.min, children: [
-                    Switch(value: estaciones, onChanged: (v) => setState(() => estaciones = v)),
-                    const Text('Estaciones (demo)',
-                        style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
-                  ]),
-                ),
-              ),
-            ),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              _selectorPeriodo(context),
+              const SizedBox(height: 8),
+              Row(children: [
+                _interruptor(context, 'Estaciones', estaciones,
+                    (v) => setState(() => estaciones = v)),
+                const SizedBox(width: 8),
+                _interruptor(context, 'Límites', _limites,
+                    (v) => setState(() => _limites = v)),
+              ]),
+            ]),
           ),
           Positioned(
               right: 12,
@@ -227,6 +232,64 @@ class _MapaPageState extends State<MapaPage> {
       }),
     );
   }
+
+  /// Selector de periodo del propio mapa. No cambia el de la portada: el mapa
+  /// es una vista, y cambiar de fechas ahí no debería reordenar la lista.
+  Widget _selectorPeriodo(BuildContext context) => Material(
+        color: cardOf(context),
+        elevation: 2,
+        borderRadius: BorderRadius.circular(20),
+        child: Padding(
+          padding: const EdgeInsets.all(3),
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            for (final p in Periodo.values)
+              GestureDetector(
+                onTap: () {
+                  setState(() => _periodo = p);
+                  // Al cambiar de periodo hay que reencuadrar: con 30 días los
+                  // seísmos ocupan otra zona y si no, se sale de la pantalla.
+                  final pantalla = _encuadre;
+                  if (pantalla != null) {
+                    WidgetsBinding.instance.addPostFrameCallback((_) {
+                      if (mounted) _encajar(pantalla);
+                    });
+                  }
+                },
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                  decoration: BoxDecoration(
+                      color: _periodo == p ? azul : Colors.transparent,
+                      borderRadius: BorderRadius.circular(16)),
+                  child: Text(p.corto,
+                      style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                          color: _periodo == p ? Colors.white : mutedOf(context))),
+                ),
+              ),
+          ]),
+        ),
+      );
+
+  Widget _interruptor(BuildContext context, String texto, bool valor, ValueChanged<bool> cambiar) =>
+      Material(
+        color: cardOf(context),
+        borderRadius: BorderRadius.circular(20),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(20),
+          onTap: () => cambiar(!valor),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              Icon(valor ? Icons.check_box : Icons.check_box_outline_blank,
+                  size: 16, color: valor ? azul : mutedOf(context)),
+              const SizedBox(width: 6),
+              Text(texto,
+                  style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600)),
+            ]),
+          ),
+        ),
+      );
 
   Widget _botonMapa(BuildContext context, IconData icono, String ayuda, VoidCallback pulsa) =>
       FloatingActionButton.small(

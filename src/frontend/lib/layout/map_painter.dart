@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:frontend/resources/data/costa.dart';
+import 'package:frontend/resources/data/fronteras.dart';
 import 'package:frontend/resources/models/modelos.dart';
 import 'package:frontend/resources/theme/app_theme.dart';
 
@@ -44,6 +45,31 @@ bool estaEnMapa(double lat, double lon) =>
     lat >= mapaLatMin && lat <= mapaLatMax && lon >= mapaLonMin && lon <= mapaLonMax;
 
 // ---------------------------------------------------------------------------
+// Límites administrativos
+// ---------------------------------------------------------------------------
+//
+// Los trazados se construyen una sola vez (los `final` de nivel superior en
+// Dart son perezosos) y el pintor solo los dibuja: reconstruir 10.000 segmentos
+// en cada fotograma del arrastre sí se nota.
+
+Path _trazadoDe(List<List<List<double>>> lineas) {
+  final camino = Path();
+  for (final linea in lineas) {
+    if (linea.isEmpty) continue;
+    final inicio = proyectar(linea.first[1], linea.first[0]);
+    camino.moveTo(inicio.dx, inicio.dy);
+    for (var i = 1; i < linea.length; i++) {
+      final p = proyectar(linea[i][1], linea[i][0]);
+      camino.lineTo(p.dx, p.dy);
+    }
+  }
+  return camino;
+}
+
+final Path _trazadoComunidades = _trazadoDe(fronterasComunidades);
+final Path _trazadoProvincias = _trazadoDe(fronterasProvincias);
+
+// ---------------------------------------------------------------------------
 // Pintor
 // ---------------------------------------------------------------------------
 
@@ -51,6 +77,9 @@ class MapaPainter extends CustomPainter {
   final List<Terremoto> quakes;
   final List<EstacionSismica> estaciones;
   final bool verEstaciones, dark;
+
+  /// Dibuja comunidades autónomas (y provincias al acercarse).
+  final bool verLimites;
 
   /// Si no es nulo, el mapa se centra en ese punto y hace zoom (ficha).
   final Offset? focus;
@@ -62,7 +91,7 @@ class MapaPainter extends CustomPainter {
   final double escala;
 
   MapaPainter(this.quakes, this.estaciones, this.verEstaciones, this.dark,
-      {this.focus, this.usuario, this.selId, this.escala = 1});
+      {this.focus, this.usuario, this.selId, this.escala = 1, this.verLimites = true});
 
   Color get _mar => dark ? const Color(0xFF0B1B2E) : const Color(0xFFD6E6F2);
   Color get _tierra => dark ? const Color(0xFF26323F) : const Color(0xFFF3F1EA);
@@ -152,6 +181,28 @@ class MapaPainter extends CustomPainter {
       canvas.drawPath(camino, borde);
     }
 
+    // Límites administrativos. Las comunidades van siempre (son la referencia
+    // para situar un seísmo); las provincias solo al acercarse, porque en la
+    // vista general son ruido.
+    if (verLimites) {
+      if (k >= 1.25) {
+        canvas.drawPath(
+            _trazadoProvincias,
+            Paint()
+              ..style = PaintingStyle.stroke
+              ..strokeWidth = 0.7 * fino
+              ..color = (dark ? const Color(0xFF64748B) : const Color(0xFF8CA0B3))
+                  .withAlpha(120));
+      }
+      canvas.drawPath(
+          _trazadoComunidades,
+          Paint()
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 1.3 * fino
+            ..color = (dark ? const Color(0xFF7D8FA3) : const Color(0xFF6C8296))
+                .withAlpha(190));
+    }
+
     // Nombres. Se dibujan grandes en la escena y se dividen por el zoom para
     // que en pantalla midan siempre lo mismo.
     final fs = 11 / k;
@@ -161,6 +212,14 @@ class MapaPainter extends CustomPainter {
     _texto(canvas, 'Mar Mediterráneo', proyectar(36.1, 2.2), fs * 0.92);
     _texto(canvas, 'Océano Atlántico', proyectar(35.2, -8.0), fs * 0.85);
     _texto(canvas, 'Golfo de Cádiz', proyectar(35.9, -7.6), fs * 0.85);
+
+    // Nombres de las comunidades, solo cuando hay zoom para leerlos.
+    if (verLimites && k >= 1.6) {
+      for (final c in nombreComunidad) {
+        _texto(canvas, c.$1, proyectar(c.$3, c.$2), fs * 0.78,
+            color: dark ? const Color(0xFF93A4B8) : const Color(0xFF5A6C7D));
+      }
+    }
 
     if (verEstaciones) {
       for (final e in estaciones.where((e) => estaEnMapa(e.latitud, e.longitud))) {
@@ -235,6 +294,7 @@ class MapaPainter extends CustomPainter {
       o.quakes != quakes ||
       o.estaciones != estaciones ||
       o.verEstaciones != verEstaciones ||
+      o.verLimites != verLimites ||
       o.dark != dark ||
       o.selId != selId ||
       o.usuario != usuario ||

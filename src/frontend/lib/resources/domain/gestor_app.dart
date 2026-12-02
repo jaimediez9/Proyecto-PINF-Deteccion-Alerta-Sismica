@@ -33,12 +33,16 @@ class GestorApp extends ChangeNotifier {
   List<String> get zonas =>
       (_cache.map((q) => q.zona).toSet().toList()..sort());
 
-  List<Terremoto> get filtrados {
+  List<Terremoto> get filtrados => filtradosCon(periodo);
+
+  /// Los mismos filtros pero con otro periodo, para las vistas que tienen su
+  /// propio selector de fechas (el mapa).
+  List<Terremoto> filtradosCon(Periodo p) {
     final ahora = DateTime.now().toUtc();
 
     final l = _cache
         .where((q) =>
-            ahora.difference(q.utc).inHours < periodo.dias * 24 &&
+            ahora.difference(q.utc).inHours < p.dias * 24 &&
             q.mag >= magMin &&
             (zona == null || q.zona == zona))
         .toList()

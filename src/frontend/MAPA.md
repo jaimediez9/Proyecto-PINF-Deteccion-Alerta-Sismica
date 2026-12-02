@@ -1,0 +1,147 @@
+# El mapa
+
+Cómo está hecho el mapa de `lib/screens/map_screen.dart` y
+`lib/layout/map_painter.dart`, por qué se hizo así y cómo se toca sin romperlo.
+
+No usa ningún plugin de mapas ni teselas de ningún servicio: es un `CustomPaint`
+con una proyección propia y la costa dibujada como polígonos. Funciona sin
+conexión y no depende de ninguna API de pago.
+
+---
+
+## 1. Ventana geográfica
+
+```dart
+const double mapaLonMin = -11, mapaLonMax = 6;
+const double mapaLatMin = 28,  mapaLatMax = 45;
+```
+
+Es la zona que publica el ROA en su día a día: península, Baleares, Estrecho,
+norte de Marruecos y Argelia, y el Golfo de Cádiz. Todo lo que cae fuera
+(`estaEnMapa()`) no se dibuja.
+
+## 2. Proyección y escena
+
+Equirectangular corregida por el coseno de la latitud media:
+
+```dart
+final double _factorLon = cos((mapaLatMin + mapaLatMax) / 2 * pi / 180); // 0,804
+
+Offset proyectar(double lat, double lon) => Offset(
+      (lon - mapaLonMin) * 60 * _factorLon,   // x
+      (mapaLatMax - lat) * 60,                // y
+    );
+```
+
+- 60 px lógicos por grado de latitud; en longitud se multiplica por `cos(36,5°)`
+  para que España no salga estirada.
+- La escena mide **820 × 1020** px lógicos (`escenaMapa`). Es fija: el zoom no
+  recalcula coordenadas, solo transforma el lienzo.
+- Con 17° de lado el error frente a una proyección conforme es despreciable, y a
+  cambio el código se queda en una multiplicación. Es un mapa **de referencia**,
+  no cartográfico: no hay escala ni datum.
+
+## 3. La costa
+
+`lib/resources/data/costa.dart` es una constante con 6 anillos (`List<List<List<double>>>`,
+pares `[lon, lat]`), 464 puntos y 9 KB.
+
+- **Fuente**: Natural Earth 50m `ne_50m_land` (**dominio público**), no requiere
+  atribución pero se cita igualmente en la cabecera del fichero.
+- **Generación**: `tools/generar_costa.py`.
+- **Recorte y simplificación**: los hace **shapely**, no código propio. Con
+  Sutherland-Hodgman el polígono de Eurasia+África entra y sale de la ventana
+  varias veces y salen puentes por los bordes que pintan mar como tierra. Es el
+  fallo que se vio en el primer intento.
+
+Para regenerarla (por ejemplo si se amplía la ventana):
+
+```bash
+cd src/frontend
+python3 -m venv /tmp/geoenv && /tmp/geoenv/bin/pip install shapely
+curl -o /tmp/ne50.geojson \
+  https://raw.githubusercontent.com/nvkelso/natural-earth-vector/master/geojson/ne_50m_land.geojson
+/tmp/geoenv/bin/python tools/generar_costa.py
+```
+
+`pip install --user shapely` está bloqueado en esta máquina por PEP 668 (entorno
+gestionado); de ahí el venv aparte. La tolerancia está en `TOLERANCIA = 0.004°`
+(~450 m): a 8 aumentos el borde sigue suave.
+
+## 4. Zoom y desplazamiento
+
+```dart
+InteractiveViewer(
+  transformationController: _vista,
+  constrained: false,      // la escena manda su propio tamaño
+  minScale: 0.4,
+  maxScale: 8,
+  child: SizedBox(width: escenaMapa.width, height: escenaMapa.height, ...),
+)
+```
+
+- `_vista` es un `TransformationController`; los botones `+`/`−` lo modifican
+  haciendo zoom **sobre el centro de la pantalla**
+  (`translate(c) · scale(f) · translate(-c)`).
+- El `GestureDetector` del toque va **dentro** del visor, así que
+  `d.localPosition` ya viene en coordenadas de escena: acertar un epicentro no
+  depende del zoom. El radio de acierto se mide en píxeles de pantalla
+  (`26 / escala`, mínimo 12) y se compara en unidades de escena.
+- `AnimatedBuilder` sobre `_vista` repasa la escala al pintor en cada gesto, para
+  que textos y marcas conserven su tamaño en pantalla (`1 / k`).
+
+### Encuadre inicial
+
+`_encajar()` usa `_cajaDeSismos()`: la caja que contiene los seísmos visibles más
+1,4° de margen, recortada a la ventana. Si no hay seísmos, `_verTodo()` encaja la
+ventana completa. Se descartaron las dos alternativas obvias: «contener» deja
+franjas de mar sin rejilla a los lados y «cubrir» se come media península en una
+pantalla de móvil.
+
+## 5. Capas del pintor
+
+En orden: mar → rejilla de 1° → costa (relleno + borde) → nombres (ESPAÑA,
+MARRUECOS, ARGELIA, Mar Mediterráneo, Océano Atlántico, Golfo de Cádiz) →
+estaciones (triángulos, demo) → seísmos → usuario.
+
+Los seísmos se colorean por antigüedad, igual que la leyenda:
+
+| Edad | Color |
+|---|---|
+| < 24 h | `#DC2626` rojo |
+| < 72 h | `#F97316` naranja |
+| < 168 h | `#FACC15` amarillo |
+| más | `#94A3B8` gris |
+
+El radio crece con la magnitud (`3 + mag * 2,6`). Revisado = aro continuo;
+provisional = aro discontinuo de 12 arcos, como en la leyenda.
+
+## 6. Controles y barra del sistema
+
+Todo control colocado a distancia fija del borde suma `huecoSistema(context)`
+(`MediaQuery.viewPadding.bottom`), porque con los tres botones de Android la
+barra del sistema se dibuja **encima** de la app: sin eso, el aviso del pie, el
+zoom y el botón de ubicación quedan debajo y no se pueden pulsar. El mapa en sí
+sigue a sangre; solo suben los controles.
+
+La leyenda empieza **recogida** (un botón `legend_toggle`) porque abierta ocupa
+media pantalla en un móvil.
+
+## 7. Qué no hace
+
+- No descarga teselas: no hay mapa mundial ni detalle por debajo de ~450 m.
+- No hay escala gráfica ni coordenadas en pantalla.
+- Las estaciones son datos de demostración (RF-10 pendiente).
+- «Mi ubicación» no está integrado: avisa con un mensaje (RF-09, RF-13).
+- No se puede girar el mapa ni inclinarlo, a propósito: para leer epicentros
+  solo estorba.
+
+## 8. Cómo se comprobó
+
+- `flutter analyze` limpio y `flutter test` en verde, incluido
+  `test/hueco_sistema_test.dart`, que simula un móvil de 390×844 con 48 px de
+  barra de sistema y comprueba que los controles quedan por encima.
+- En navegador (Brave, emulación de móvil 390×844): encuadre inicial, zoom con
+  botones, arrastre y apertura de la hoja del epicentro.
+- La geografía se contrastó a ojo contra la costa real: Estrecho, Baleares,
+  Cabo de San Vicente y Golfo de Cádiz caen donde tienen que caer.

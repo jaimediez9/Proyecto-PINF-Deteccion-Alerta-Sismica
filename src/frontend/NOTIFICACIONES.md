@@ -2,6 +2,40 @@
 
 Notas de la primera prueba real de avisos, para no repetir el camino.
 
+## Cómo está montado
+
+```
+ROA ──(cron cada minuto)──► Worker de Cloudflare ──► FCM (topics) ──► móvil
+```
+
+- El **Worker** (`src/emisor/`) consulta el ROA, decide qué terremotos merecen
+  aviso y firma el push con la clave de servicio de Firebase, que guarda como
+  secreto. No depende de que haya un ordenador encendido.
+- La **app** no envía nada: solo se suscribe a `mg_mayor_1`, `mg_mayor_2` o
+  `mg_mayor_3` según el umbral de Ajustes.
+- El backend de Python (`notificador.py`) hace lo mismo con la misma condición,
+  para pruebas locales.
+
+Estado del Worker, que es lo primero que hay que mirar si no llega nada. El
+Worker solo contesta con la contraseña de prueba y **lanzando un ciclo a mano**:
+
+```bash
+# modo seco: consulta el ROA y dice qué haría, sin enviar
+curl "https://sismo-emisor.sismo-g5.workers.dev/?clave=$CLAVE&enviar=false"
+# {"ok":true,"candidatos":1,"enviados":[],"descartados":[…],"errores":[]}
+```
+
+El resultado de cada ciclo del cron queda en KV, en la clave `ultimo`, y se lee
+con la API de Cloudflare (no hay endpoint público para eso):
+
+```bash
+curl -s -H "Authorization: Bearer $CF_TOKEN" \
+  "https://api.cloudflare.com/client/v4/accounts/$A/storage/kv/namespaces/$NS/values/ultimo" | jq .
+```
+
+Ojo: KV sirve caché de lectura hasta 60 s, así que un valor viejo justo después
+de un envío no significa que no se haya enviado.
+
 ## 1. En primer plano no se muestra nada
 
 Si la app está abierta, FCM entrega el mensaje a la app y **no lo pinta en la

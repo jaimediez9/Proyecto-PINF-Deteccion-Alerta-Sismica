@@ -53,6 +53,7 @@ Proyecto de **Proyectos Informáticos de Ingeniería — PINF 2026**. Equipo **G
 
 ```
 src/backend/     Backend (Python / FastAPI): datos y avisos
+src/emisor/      Emisor de avisos (Cloudflare Worker): cron + Firebase
 src/frontend/    Aplicación móvil (Flutter)
 Análisis/        Casos de uso (CU-01 … CU-14) y diagramas
 Diseño/          Maquetas de interfaz
@@ -69,6 +70,7 @@ La documentación oficial sigue la clasificación de `Documentación/Tipos_Docum
 | Parte | Tecnología |
 |---|---|
 | Backend | Python + **FastAPI**; **SQLite**; avisos con **Firebase Cloud Messaging (FCM)** |
+| Emisor de avisos | **Cloudflare Workers** (cron cada minuto) + KV; firma el push con la clave de servicio |
 | App móvil | **Flutter** (Android como mínimo; iPhone deseable) |
 | Datos | Servicio web **JSON** del ROA (entorno de pruebas durante el desarrollo) |
 
@@ -80,11 +82,14 @@ La documentación oficial sigue la clasificación de `Documentación/Tipos_Docum
 cd src/backend
 python3 -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
-pytest
+pytest                                    # 58 pruebas
+uvicorn Api:app --host 0.0.0.0 --port 8000   # desde app/list/
 ```
 
-Hoy el backend es, sobre todo, **lógica y pruebas** (parser del JSON, enrutado de avisos y
-adaptador de FCM). El arranque como servicio en `app/main.py` está pendiente de cablear.
+Expone `/terremotos` con el sobre `{stale, generated, edad_s, eventos}` (RD-06).
+
+El emisor de avisos **no** necesita este backend encendido: vive en Cloudflare
+(`src/emisor/`, ver su README) y su cron consulta el ROA por su cuenta.
 
 ### App móvil
 
@@ -94,39 +99,74 @@ flutter pub get
 flutter run
 ```
 
+La app consulta el ROA directamente por defecto; no hace falta servidor. Detalles
+de compilación, modos y pruebas en `src/frontend/README.md`.
+
+## Estado actual (2 de diciembre de 2026)
+
+Lo que ya funciona y está probado en un móvil real:
+
+- **Avisos push** de punta a punta: cron de Cloudflare → FCM → móvil, con el
+  portátil apagado y fuera del circuito.
+- **Datos reales del ROA**, sin servidor propio: la app consulta, cachea y
+  avisa cuando lo que muestra no está al día (RD-06).
+- **Lista**, ficha del terremoto, filtros por periodo, magnitud y zona (con las
+  zonas reales del ROA), ajustes, aviso legal y mapa con costa real, zoom y
+  desplazamiento.
+- **APK** instalable para probar (`es.uca.sismo`, Android 7+).
+
+Pendiente: ubicación del usuario (RF-09, RF-13), estaciones reales (RF-10),
+avisos por zona (RF-17), iPhone y firma de publicación.
+
+El detalle de los últimos cambios, con el porqué de cada uno, está en
+`docs/cambios_2026-12-02.md`.
+
 ## El servicio de datos del ROA
 
-Durante el desarrollo se trabaja contra el **entorno de pruebas**; **nunca** se accede a los
+Durante el desarrollo se trabaja contra el **entorno de pruebas**
+(`alertes.roa.es` = `http://150.214.94.17:20000`); **nunca** se accede a los
 sistemas de producción del Observatorio (**RD-02**).
 
-El servicio se autodescribe en `GET /` y expone:
+El endpoint que usa la aplicación es:
 
-- `GET /api/ultimo` — último terremoto completo (resumen, evento, orígenes con llegadas y
-  magnitudes, picks, amplitudes, mecanismos focales).
-- `GET /api/ultimo/resumen` — solo el resumen (origen y magnitud preferidos).
-- `GET /api/estado` — antigüedad de los datos (`503` si llevan más de 10 min sin
-  actualizarse).
+```
+GET /api/ultimos?dias=7&mmin=1&limit=…&tipo=todos
+```
 
-Los campos que pide el pliego (**RD-03**) están en `resumen`:
-`id`, `time` (UTC ISO-8601), `lat`, `lon`, `depth` (km), `mag`, `mag_type`, `region` y
-`updated`. El flag de **revisado** se deduce de `mode`: los eventos `automatic` **no** están
-revisados y pueden cambiar o desaparecer (**RS-03**).
+- `dias` — periodo hacia atrás. `mmin` — magnitud mínima. `limit` — número de eventos.
+- `tipo=todos` incluye también explosiones; sin él, solo terremotos.
+- Devuelve un sobre: `{generated, stale, age_s, dias, n, eventos}`. **`stale`** dice si el
+  ROA lleva tiempo sin recibir datos: si es `true`, lo que se ve puede no estar al día
+  (**RD-06**).
+- Cada evento trae 23 campos; el parser se queda con los que pide **RD-03** (`id`, `time`
+  UTC ISO-8601, `lat`, `lon`, `depth` en km, `mag`, `mag_type`, `zona`, `updated`) y con
+  `type` (que puede llegar a `null`).
+- **Límite de uso: una consulta por minuto** (**RNF-09**). Soporta **ETag**/**If-None-Match**
+  y contesta `304` si nada ha cambiado; Android lo aprovecha, la web no (ver nota abajo).
 
-> **Pendiente de resolver con el informático del ROA:** el servicio solo expone **el último
-> terremoto**; faltan la **lista por periodo con magnitud mínima** y la **lista de
-> estaciones** que pide RD-03.
+Notas que costaron tiempo:
+
+- **No contesta al preflight `OPTIONS`**: desde el navegador no se puede mandar
+  `If-None-Match` ni cabeceras propias, así que en web se consulta sin ETag.
+- El JSON se versiona como *fixture* en `tests/fixtures/ultimos.json` para las pruebas.
+
+> **Pendiente con el informático del ROA:** falta la **lista de estaciones** que pide RD-03;
+> las del mapa son de demostración.
 
 ## Zonas y avisos
 
-- **Zonas:** el ROA describe las zonas como una **cuadrícula de intervalos de latitud y
-  longitud**, **sin identificadores** de zona (formato exacto pendiente de aclarar). Por
-  tanto, la zona se **deriva de las coordenadas** del terremoto (rejilla de `0.25°`,
-  ~25-28 km).
-- **Avisos:** por **Firebase Cloud Messaging**, con *topics*. El usuario se suscribe a su
-  umbral de magnitud (`mg_mayor_k`) y a su celda de zona (`zona_i_j`); cada aviso se publica
-  a una **condición** que combina ambas (magnitud **Y** zona). El pliego exige además la
-  **zona** de los avisos (RF-17), que un topic por magnitud no cubre; las alternativas
-  valoradas están en `docs/propuesta_notificaciones_topics.md`.
+- **Zonas:** el ROA no da identificadores de zona; el nombre (`zona`) viene en cada evento.
+  La app usa esos nombres tal cual (no una lista fija) para el filtro de **la lista**.
+- **Avisos:** por **Firebase Cloud Messaging**, con *topics* de magnitud: `mg_mayor_1`,
+  `mg_mayor_2` y `mg_mayor_3`. El usuario elige su umbral en Ajustes y la app se suscribe al
+  topic correspondiente; el emisor manda el aviso a todos los niveles que cubre el terremoto.
+  Son **tres niveles fijos**, no hay avisos más finos, y la interfaz lo dice así.
+- **Quién los emite:** el Worker de Cloudflare de `src/emisor/` (cron cada minuto, estado en
+  KV). No depende de que ningún ordenador esté encendido. La clave de servicio de Firebase
+  vive como **secreto del Worker**, nunca en el repositorio ni en el APK (**RNF-16**).
+- **Avisos por zona (RF-17): sigue pendiente.** Requiere la rejilla de celdas y la posición
+  del usuario; es una decisión de equipo. Hoy la zona filtra la lista, no los avisos. Las
+  alternativas están en `docs/propuesta_notificaciones_topics.md`.
 
 ## Retención de datos
 
@@ -215,5 +255,5 @@ Las actas están en `Documentación/Actas de Reunión/`. Destacado:
 
 ---
 
-*Documentos de trabajo en `docs/`: propuesta de avisos, preguntas para el cliente y el
-pliego de requisitos.*
+*Documentos de trabajo en `docs/`: propuesta de avisos, preguntas para el cliente, el pliego
+de requisitos y el registro de cambios (`cambios_2026-12-02.md`).*

@@ -61,38 +61,36 @@ class AjustesPage extends StatelessWidget {
                             style: TextStyle(fontSize: 12, color: mutedOf(context))),
                       ),
                     ])),
+                const SizedBox(height: 8),
+              ]),
+              grupo('Zona', [
                 Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
-                  child: SegmentedButton<TipoZona>(
-                    segments: const [
-                      ButtonSegment(value: TipoZona.toda, label: Text('Toda la zona')),
-                      ButtonSegment(value: TipoZona.region, label: Text('Región')),
-                      ButtonSegment(value: TipoZona.radio, label: Text('Radio')),
+                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+                  child: DropdownButtonFormField<String>(
+                    // Si la zona elegida ya no aparece en los datos (el ROA
+                    // publica nombres libres), el desplegable se queda en
+                    // "Todas" en vez de romper por un valor que no está en la
+                    // lista.
+                    value: gestor.zonas.contains(gestor.zona) ? gestor.zona : null,
+                    decoration: const InputDecoration(
+                        labelText: 'Filtrar la lista por zona', border: OutlineInputBorder()),
+                    items: [
+                      const DropdownMenuItem<String>(
+                          value: null, child: Text('Todas las zonas')),
+                      for (final z in gestor.zonas)
+                        DropdownMenuItem<String>(value: z, child: Text(z)),
                     ],
-                    selected: {c.tipoZona},
-                    onSelectionChanged: (s) => gestor.cambiar(() => c.tipoZona = s.first),
+                    onChanged: (v) => gestor.cambiar(() => gestor.zona = v),
                   ),
                 ),
-                if (c.tipoZona == TipoZona.region)
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-                    child: DropdownButtonFormField<String>(
-                      value: c.region,
-                      decoration: const InputDecoration(labelText: 'Región', border: OutlineInputBorder()),
-                      items: [for (final r in regiones) DropdownMenuItem(value: r, child: Text(r))],
-                      onChanged: (v) => gestor.cambiar(() => c.region = v ?? c.region),
-                    ),
-                  ),
-                if (c.tipoZona == TipoZona.radio)
-                  ListTile(
-                      title: Text('Radio: ${c.radioKm.round()} km alrededor de tu ubicación'),
-                      subtitle: Slider(
-                          value: c.radioKm,
-                          min: 50,
-                          max: 1000,
-                          divisions: 19,
-                          onChanged: (v) => gestor.cambiar(() => c.radioKm = v))),
-                const SizedBox(height: 8),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                  child: Text(
+                      'Los nombres salen del propio ROA, no de una lista fija. '
+                      'Filtra lo que se ve en la lista; los avisos siguen llegando '
+                      'de cualquier zona.',
+                      style: TextStyle(fontSize: 12, color: mutedOf(context))),
+                ),
               ]),
               grupo('Formato', [
                 SwitchListTile(

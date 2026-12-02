@@ -74,16 +74,24 @@ extension PeriodoTexto on Periodo {
   int get dias => const [1, 7, 30][index];
 }
 
+/// Tipo de zona pedido en el pliego (RF-17/RF-18).
+///
+/// Hoy solo se usa [TipoZona.toda]: filtrar los **avisos** por zona exige la
+/// rejilla de celdas y la ubicación del usuario, que aún no están. El filtro de
+/// la lista no usa esto, porque trabaja con los nombres reales del ROA.
 enum TipoZona { toda, region, radio }
 enum TemaPreferido { sistema, claro, oscuro }
 
-const regiones = ['Golfo de Cádiz', 'Alborán', 'Estrecho', 'Mediterráneo', 'Atlántico'];
-
 class ConfigUsuario {
   bool avisos = true, sonido = true, horaUTC = false, ubicacion = false;
-  double magAvisos = 3.0, radioKm = 200;
+  double magAvisos = 3.0;
+
+  /// Radio en km alrededor del usuario (RF-17). Pendiente de la ubicación.
+  double radioKm = 200;
+
+  /// Pendiente (RF-17). Ver [TipoZona].
   TipoZona tipoZona = TipoZona.toda;
-  String region = regiones.first;
+
   bool millas = false;
   TemaPreferido tema = TemaPreferido.sistema;
 }

@@ -75,7 +75,7 @@ class _HomePageState extends State<HomePage> {
               Expanded(
                 child: Stack(children: [
                   RefreshIndicator(
-                    onRefresh: gestor.actualizar, // RF-05: deslizar hacia abajo
+                    onRefresh: () => gestor.actualizar(forzar: true), // RF-05: deslizar hacia abajo
                     child: lista.isEmpty
                         ? ListView(children: [
                             Padding(

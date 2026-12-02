@@ -32,6 +32,25 @@ class Terremoto {
           : DateTime.parse(j['ultimaModificacion'] as String).toUtc(),
     );
   }
+
+  /// Construye un terremoto desde el JSON crudo del ROA (/api/ultimos).
+  /// Es el camino sin backend: los nombres allí son id, time, mag, depth...
+  factory Terremoto.desdeRoa(Map<String, dynamic> j) {
+    final utc = DateTime.parse(j['time'] as String).toUtc();
+    final actualizado = j['updated'];
+    return Terremoto(
+      (j['id'] as String?) ?? 'sin_id',
+      utc,
+      (j['lat'] as num).toDouble(),
+      (j['lon'] as num).toDouble(),
+      (j['depth'] as num?)?.toDouble() ?? 0.0,
+      (j['mag'] as num?)?.toDouble() ?? 0.0,
+      (j['mag_type'] as String?) ?? '',
+      (j['zona'] as String?) ?? (j['region'] as String?) ?? 'Zona desconocida',
+      j['revisado'] == true,
+      actualizado is String ? DateTime.parse(actualizado).toUtc() : utc,
+    );
+  }
 }
 
 class EstacionSismica {

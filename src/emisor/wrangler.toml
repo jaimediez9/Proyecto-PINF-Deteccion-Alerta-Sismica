@@ -1,0 +1,13 @@
+name = "sismo-emisor"
+main = "src/index.js"
+compatibility_date = "2026-12-01"
+
+# Cada minuto. El plan gratuito permite hasta 5 cron triggers y esta frecuencia.
+[triggers]
+crons = ["* * * * *"]
+
+# Estado: qué eventos ya se avisaron y con qué magnitud.
+# Crear con:  npx wrangler kv namespace create ESTADO
+[[kv_namespaces]]
+binding = "ESTADO"
+id = "PENDIENTE_DE_CREAR"

@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io' show Platform;
 
 import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:frontend/resources/data/fuente_roa_directa.dart';
 import 'package:frontend/resources/models/modelos.dart';
 import 'package:http/http.dart' as http;
 
@@ -13,6 +14,12 @@ class ServicioWebROA {
 
   /// RD-06: el backend avisa de que sus datos no están al día.
   bool desactualizadoEnOrigen = false;
+
+  /// Modo sin servidor: los datos se piden al ROA directamente desde el móvil.
+  /// El backend solo se usaría para los avisos.
+  bool sinServidor = false;
+
+  final FuenteROADirecta _directa = FuenteROADirecta();
 
   /// Dirección elegida por el usuario en Ajustes. Manda sobre todo lo demás.
   static String? basePersonalizada;
@@ -34,8 +41,14 @@ class ServicioWebROA {
 
   static String get _baseUrl => baseUrl;
 
-  Future<List<Terremoto>> obtenerLista() async {
+  Future<List<Terremoto>> obtenerLista({bool forzar = false}) async {
     if (sinConexion) throw Exception('Sin conexión');
+
+    if (sinServidor) {
+      final lista = await _directa.obtener(forzar: forzar);
+      desactualizadoEnOrigen = _directa.desactualizado;
+      return lista;
+    }
 
     final respuesta = await http
         .get(Uri.parse('$_baseUrl/terremotos'))

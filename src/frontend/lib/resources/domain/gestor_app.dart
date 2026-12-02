@@ -23,6 +23,9 @@ class GestorApp extends ChangeNotifier {
   bool legalAceptado = false;
   bool simularSinConexion = false;
 
+  /// Datos directos del ROA, sin backend (el backend solo queda para los avisos).
+  bool sinServidor = true; // por defecto la app no depende de ningún servidor
+
   Periodo periodo = Periodo.dia;
   double magMin = 0;
   String? zona;
@@ -46,7 +49,7 @@ class GestorApp extends ChangeNotifier {
 
   bool get hayFiltroExtra => magMin > 0 || zona != null;
 
-  Future<void> actualizar() async {
+  Future<void> actualizar({bool forzar = false}) async {
     if (cargando) return;
 
     cargando = true;
@@ -56,8 +59,9 @@ class GestorApp extends ChangeNotifier {
 
     try {
       _servicio.sinConexion = simularSinConexion;
+      _servicio.sinServidor = sinServidor;
 
-      _cache = await _servicio.obtenerLista();
+      _cache = await _servicio.obtenerLista(forzar: forzar);
       estaciones = await _servicio.obtenerEstaciones();
 
       ultimaDescarga = DateTime.now();
@@ -86,6 +90,7 @@ class GestorApp extends ChangeNotifier {
   // ---------- dirección del servidor ----------
 
   static const _claveServidor = 'servidor';
+  static const _claveSinServidor = 'sinServidor';
 
   /// Total de terremotos descargados, sin filtros.
   int get total => _cache.length;
@@ -100,6 +105,16 @@ class GestorApp extends ChangeNotifier {
     if (guardada != null && guardada.isNotEmpty) {
       ServicioWebROA.basePersonalizada = guardada;
     }
+    sinServidor = prefs.getBool(_claveSinServidor) ?? true;
+  }
+
+  /// Activa o desactiva el modo sin servidor (datos directos del ROA).
+  Future<void> cambiarModoServidor(bool directo) async {
+    sinServidor = directo;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(_claveSinServidor, directo);
+    notifyListeners();
+    await actualizar(forzar: true);
   }
 
   /// Cambia el servidor, lo guarda y recarga. Devuelve el error, o null si fue bien.

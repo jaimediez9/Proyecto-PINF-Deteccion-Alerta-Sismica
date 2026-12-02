@@ -12,7 +12,9 @@ en un Worker que se ejecuta cada minuto en la nube de Cloudflare.
 
 ## Qué hace cada minuto
 
-1. `GET http://150.214.94.17:20000/api/ultimos?dias=1` (una consulta, RNF-09).
+1. `GET http://alertes.roa.es:20000/api/ultimos?dias=1` (una consulta, RNF-09).
+   Se usa el nombre y no la IP porque Cloudflare no permite que un Worker pida
+   una IP pelada (devuelve el error 1003).
 2. Compara con el estado guardado en KV:
    - evento nuevo → aviso;
    - evento ya visto con la magnitud corregida ≥ 0,2 → reaviso (RF-20).
@@ -21,6 +23,18 @@ en un Worker que se ejecuta cada minuto en la nube de Cloudflare.
 
 La primera ejecución solo apunta el histórico: no avisa de los 20 terremotos
 que ya había.
+
+## Estado actual
+
+Desplegado y funcionando en la cuenta de Cloudflare del equipo:
+
+```
+https://sismo-emisor.sismo-g5.workers.dev
+cron: * * * * *   (cada minuto)
+```
+
+Comprobado: arranca, apunta el histórico sin avisar, detecta eventos nuevos y
+el envío real a Firebase funciona (`enviados: ["roa2026xvxm"]`).
 
 ## Puesta en marcha (una vez)
 

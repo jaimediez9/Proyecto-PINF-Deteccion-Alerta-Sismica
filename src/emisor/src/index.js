@@ -8,7 +8,9 @@
 // directamente y los cachea en el móvil. Este Worker existe únicamente porque
 // firmar los push requiere la clave de servicio, que no puede ir en el APK.
 
-const URL_ROA = 'http://150.214.94.17:20000/api/ultimos?dias=1';
+// Cloudflare no permite que un Worker pida una IP pelada (error 1003): hay que
+// usar el nombre. alertes.roa.es resuelve a 150.214.94.17.
+const URL_ROA = 'http://alertes.roa.es:20000/api/ultimos?dias=1';
 
 // Niveles de suscripción: mg_mayor_1, mg_mayor_2, mg_mayor_3.
 // Un móvil suscrito a mg_mayor_N quiere avisos de magnitud >= N.
@@ -18,8 +20,9 @@ const NIVELES = [1, 2, 3];
 const DELTA_APRECIABLE = 0.2;
 
 // No se avisa de eventos más viejos que esto: si el Worker estuvo caído, no
-// queremos que dispare una ráfaga de avisos atrasados.
-const MINUTOS_MAXIMOS = 180;
+// queremos que dispare una ráfaga de avisos atrasados. Se puede cambiar con la
+// variable MINUTOS_MAXIMOS (útil para probar el envío con un evento ya visto).
+const MINUTOS_MAXIMOS_POR_DEFECTO = 180;
 
 export default {
   // Cron de Cloudflare: se ejecuta cada minuto.
@@ -40,9 +43,18 @@ export default {
 };
 
 async function revisar(env, enviar = true) {
-  const respuesta = await fetch(URL_ROA, { cf: { cacheTtl: 0 } });
+  const respuesta = await fetch(URL_ROA, {
+    cf: { cacheTtl: 0 },
+    headers: {
+      'User-Agent': 'SISMO-G5/1.0 (proyecto UCA; avisos sismicos)',
+      Accept: 'application/json',
+    },
+  });
   if (!respuesta.ok) {
-    return { ok: false, error: `El ROA respondió ${respuesta.status}` };
+    // Se guarda el cuerpo del error: sin él es imposible saber si el ROA
+    // bloquea por IP, por cabecera o porque está caído.
+    const detalle = (await respuesta.text()).slice(0, 300);
+    return { ok: false, error: `El ROA respondió ${respuesta.status}`, detalle };
   }
 
   const datos = await respuesta.json();
@@ -69,10 +81,11 @@ async function revisar(env, enviar = true) {
 
   const enviados = [];
   const descartados = [];
+  const minutosMaximos = Number(env.MINUTOS_MAXIMOS ?? MINUTOS_MAXIMOS_POR_DEFECTO);
 
   for (const e of candidatos) {
     const edadMin = (Date.now() - Date.parse(e.time)) / 60000;
-    if (edadMin > MINUTOS_MAXIMOS) {
+    if (edadMin > minutosMaximos) {
       descartados.push(e.id);
     } else if (enviar) {
       const resultado = await enviarAviso(env, e);

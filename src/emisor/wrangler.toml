@@ -10,4 +10,4 @@ crons = ["* * * * *"]
 # Crear con:  npx wrangler kv namespace create ESTADO
 [[kv_namespaces]]
 binding = "ESTADO"
-id = "PENDIENTE_DE_CREAR"
+id = "b6b9093feb2a40599d90b4e26cd8a2a5"

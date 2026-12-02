@@ -34,7 +34,9 @@ class AjustesPage extends StatelessWidget {
               grupo('Avisos', [
                 SwitchListTile(
                     title: const Text('Recibir avisos'),
-                    subtitle: const Text('Preferencias de demostración; las notificaciones push se conectarán con el backend/FCM.'),
+                    subtitle: Text(gestor.avisos.activo
+                        ? 'Suscrito: ${gestor.avisos.suscritos.isEmpty ? "ninguno" : gestor.avisos.suscritos.join(", ")}'
+                        : gestor.avisos.estado),
                     value: c.avisos,
                     onChanged: (v) => gestor.cambiar(() => c.avisos = v)),
                 SwitchListTile(

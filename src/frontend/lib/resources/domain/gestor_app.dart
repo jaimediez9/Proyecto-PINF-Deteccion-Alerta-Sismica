@@ -1,12 +1,16 @@
 import 'package:flutter/material.dart';
 import 'package:frontend/resources/models/modelos.dart';
 import 'package:frontend/resources/data/servicio_web_roa.dart';
+import 'package:frontend/resources/notifications/servicio_avisos.dart';
 import 'package:flutter/widgets.dart';
 
 class GestorApp extends ChangeNotifier {
   final ServicioWebROA _servicio = ServicioWebROA();
 
   final ConfigUsuario config = ConfigUsuario();
+
+  /// Suscripción a los topics de avisos (FCM).
+  final ServicioAvisos avisos = ServicioAvisos();
 
   List<Terremoto> _cache = [];
   List<EstacionSismica> estaciones = [];
@@ -68,7 +72,13 @@ class GestorApp extends ChangeNotifier {
   void cambiar(VoidCallback f) {
     f();
     notifyListeners();
+    // Cada cambio de ajustes recalcula la suscripción: si el usuario apaga los
+    // avisos o sube la magnitud mínima, se da de baja de los topics que sobran.
+    avisos.aplicar(config);
   }
+
+  /// Arranca Firebase y deja el dispositivo suscrito según los ajustes.
+  Future<void> iniciarAvisos() => avisos.iniciar(config);
 
   Future<void> enviarRespuesta(RespuestaSentido r) =>
       _servicio.enviarRespuesta(r);

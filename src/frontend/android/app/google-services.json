@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "632490022977",
+    "project_id": "sismo-roa",
+    "storage_bucket": "sismo-roa.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:632490022977:android:ace1d5ca7410ce05558ec0",
+        "android_client_info": {
+          "package_name": "es.uca.sismo"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCumW0l6jI5ph_fqMNcYJU00DrZcRoGsrc"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

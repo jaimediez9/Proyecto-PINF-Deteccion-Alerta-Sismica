@@ -22,18 +22,18 @@ Salida: lib/resources/data/fronteras.dart
 
 import json
 
-from shapely.geometry import box, shape
+from shapely.geometry import MultiLineString, box, shape
 from shapely.ops import linemerge, unary_union
 
 ORIGEN = "/tmp/ne10_admin1.geojson"
-TIERRA = "/tmp/ne50.geojson"   # el mismo que usa tools/generar_costa.py
+TIERRA = "/tmp/ne10_land.geojson"  # el mismo que usa tools/generar_costa.py
 DESTINO = ("/home/jd/Projects/Proyecto-PINF-Deteccion-Alerta-Sismica/src/frontend/"
            "lib/resources/data/fronteras.dart")
 
 LON_MIN, LON_MAX = -11.0, 6.0
 LAT_MIN, LAT_MAX = 28.0, 45.0
-TOLERANCIA = 0.012     # grados (~1,3 km): a 8 aumentos el borde sigue limpio
-RETIRADA_COSTA = 0.02  # grados (~2 km) hacia dentro de la tierra
+TOLERANCIA = 0.004   # la MISMA que la costa: si no, no coinciden
+RETIRADA_COSTA = 0.0015  # ~170 m: solo para que el borde no repinte la costa
 
 # Provincia -> comunidad autónoma. Los nombres son los de Natural Earth.
 COMUNIDADES = {
@@ -82,9 +82,11 @@ for f in datos["features"]:
 faltan = {n for nombres in COMUNIDADES.values() for n in nombres if n not in provincias}
 assert not faltan, f"provincias que no existen en Natural Earth: {faltan}"
 
-# Tierra del mapa (50m), retirada un poco hacia dentro: es la superficie donde
-# pueden vivir los bordes administrativos, para que ninguno caiga en el mar.
-tierra = unary_union([shape(f["geometry"]) for f in json.load(open(TIERRA))["features"]])
+# Tierra del mapa: la unión de los MISMOS polígonos de los que salen los
+# bordes, retirada un pelo hacia dentro para que un borde no repinte la costa.
+# Si la costa se tomara de otro dataset (ne_50m_land, por ejemplo), los límites
+# no podrían coincidir con ella por mucho que se suavicen igual.
+tierra = unary_union(list(provincias.values()) + [g for l in vecinos.values() for g in l])
 interior = tierra.buffer(-RETIRADA_COSTA)
 
 
@@ -104,6 +106,17 @@ def a_puntos(ls):
     return [(round(x, 3), round(y, 3)) for x, y in ls.coords]
 
 
+def unir(geom):
+    """Une los trozos en líneas largas, ignorando puntos y restos de 1 vértice."""
+    if geom.geom_type == "LineString":
+        return geom
+    trozos = [g for g in getattr(geom, "geoms", [])
+              if g.geom_type == "LineString" and len(g.coords) >= 2]
+    if not trozos:
+        return None
+    return linemerge(MultiLineString(trozos))
+
+
 def bordes(geometrias):
     """Fronteras de un conjunto de polígonos, sin duplicar las compartidas.
 
@@ -116,13 +129,17 @@ def bordes(geometrias):
     """
     recortes = [g.boundary.intersection(interior) for g in geometrias]
     recortes = [g for g in recortes if not g.is_empty]
-    unidas = unary_union(recortes)
-    if unidas.geom_type in ("MultiLineString", "GeometryCollection"):
-        unidas = linemerge(unidas)
+    unidas = unir(unary_union(recortes))
+    if unidas is None:
+        return []
     unidas = unidas.simplify(TOLERANCIA)
-    if unidas.geom_type in ("MultiLineString", "GeometryCollection"):
-        unidas = linemerge(unidas)
-    return [a_puntos(ls) for ls in lineas(unidas) if len(ls.coords) >= 2]
+    # Segunda pasada: simplificar endereza el trazo y algún segmento acababa
+    # cruzando una ensenada, así que aparecían trocitos de borde en el agua.
+    unidas = unir(unidas.intersection(interior))
+    if unidas is None:
+        return []
+    return [a_puntos(ls) for ls in lineas(unidas)
+            if len(ls.coords) >= 2 and ls.length >= 0.03]  # 3 km: menos es un punto
 
 
 # --- Provincias de España -------------------------------------------------
@@ -145,8 +162,14 @@ for comunidad, geom in comunidades.items():
         punto = dentro.representative_point()
         etiquetas.append((comunidad, round(punto.x, 3), round(punto.y, 3)))
 
-# --- Países vecinos, al peso de provincia ---------------------------------
-salida_provincias += bordes([g for unidades in vecinos.values() for g in unidades])
+# --- Países vecinos -------------------------------------------------------
+# A la vista general, las divisiones de Portugal y Marruecos se confunden con
+# las españolas: la frontera hispanoportuguesa sale dibujada dos veces (una por
+# cada país) y las regiones marroquíes rozan el Estrecho. Se dejan fuera; si
+# algún día se quieren, basta con poner esto en True.
+DIBUJAR_VECINOS = False
+if DIBUJAR_VECINOS:
+    salida_provincias += bordes([g for unidades in vecinos.values() for g in unidades])
 
 
 

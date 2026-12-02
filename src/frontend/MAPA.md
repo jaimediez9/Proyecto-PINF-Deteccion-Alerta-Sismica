@@ -43,30 +43,35 @@ Offset proyectar(double lat, double lon) => Offset(
 
 ## 3. La costa
 
-`lib/resources/data/costa.dart` es una constante con 6 anillos (`List<List<List<double>>>`,
-pares `[lon, lat]`), 464 puntos y 9 KB.
+`lib/resources/data/costa.dart` es una constante con los anillos de tierra
+(`List<List<List<double>>>`, pares `[lon, lat]`), recortados a la ventana: 32 KB.
 
-- **Fuente**: Natural Earth 50m `ne_50m_land` (**dominio público**), no requiere
-  atribución pero se cita igualmente en la cabecera del fichero.
-- **Generación**: `tools/generar_costa.py`.
-- **Recorte y simplificación**: los hace **shapely**, no código propio. Con
-  Sutherland-Hodgman el polígono de Eurasia+África entra y sale de la ventana
-  varias veces y salen puentes por los bordes que pintan mar como tierra. Es el
-  fallo que se vio en el primer intento.
+**La costa sale de los mismos polígonos que los límites administrativos.** Es la
+lección de haberlos tomado de dos datasets distintos: con `ne_50m_land` para la
+costa y `ne_10m_admin_1_states_provinces` para los límites, el litoral es dos
+simplificaciones distintas de la misma cosa, así que el borde de una provincia
+que llega al mar trazaba una segunda línea a unos cientos de metros de la costa
+o se metía en el agua. No hay ajuste de tolerancia que arregle eso: tienen que
+salir de la misma geometría.
 
-Para regenerarla (por ejemplo si se amplía la ventana):
+Por eso `tools/generar_costa.py` une ahora los polígonos de
+`ne_10m_admin_1_states_provinces` de España, Portugal, Marruecos, Francia y
+Argelia (10m, dominio público) y los simplifica **con la misma tolerancia que
+`generar_fronteras.py`** (`0.004°`, ~450 m). Los bordes se recortan contra esa
+tierra retirada 170 m hacia dentro, solo para que no repinten la costa.
+
+Para regenerar las dos capas:
 
 ```bash
-cd src/frontend
 python3 -m venv /tmp/geoenv && /tmp/geoenv/bin/pip install shapely
-curl -o /tmp/ne50.geojson \
-  https://raw.githubusercontent.com/nvkelso/natural-earth-vector/master/geojson/ne_50m_land.geojson
+curl -o /tmp/ne10_admin1.geojson \
+  https://raw.githubusercontent.com/nvkelso/natural-earth-vector/master/geojson/ne_10m_admin_1_states_provinces.geojson
 /tmp/geoenv/bin/python tools/generar_costa.py
+/tmp/geoenv/bin/python tools/generar_fronteras.py
 ```
 
 `pip install --user shapely` está bloqueado en esta máquina por PEP 668 (entorno
-gestionado); de ahí el venv aparte. La tolerancia está en `TOLERANCIA = 0.004°`
-(~450 m): a 8 aumentos el borde sigue suave.
+gestionado); de ahí el venv aparte.
 
 ## 4. Zoom y desplazamiento
 
@@ -100,7 +105,7 @@ pantalla de móvil.
 
 ## 5. Límites administrativos
 
-`lib/resources/data/fronteras.dart` (97 KB) trae dos capas, generadas por
+`lib/resources/data/fronteras.dart` (88 KB) trae dos capas, generadas por
 `tools/generar_fronteras.py` a partir de Natural Earth 10m
 `ne_10m_admin_1_states_provinces` (dominio público):
 
@@ -119,11 +124,13 @@ Dos cosas hay que hacer bien en el generador o se ve el defecto al instante:
 1. **Unir las líneas antes de simplificar.** Simplificando el borde de cada
    polígono por separado, la misma frontera se mueve distinto en cada lado y
    quedan dos líneas descuadradas entre comunidades vecinas.
-2. **Recortar contra la tierra que dibuja el mapa.** El borde de cada provincia
-   incluye su costa, y esa costa viene del dataset 10m, que no coincide con el
-   `ne_50m_land` de `costa.dart`: salía una línea por el mar en Andalucía. Se
-   recortan los bordes contra la tierra 50m retirada 2 km hacia dentro, así que
-   terminan antes de la costa en vez de duplicarla.
+2. **Misma fuente y misma tolerancia para costa y límites.** Con la costa de
+   `ne_50m_land`, el borde de cada provincia (10m) trazaba una línea paralela al
+   litoral o se metía en el agua: son dos simplificaciones distintas de la misma
+   costa. Ahora los dos ficheros salen de `ne_10m_admin_1_states_provinces` con
+   la misma tolerancia, y los bordes se recortan contra esa misma tierra. Se
+   verifica que 0 de los ~5.000 vértices de borde caen fuera de la costa
+   dibujada.
 
 Los trazados se construyen **una sola vez** (`final` de nivel superior, que en
 Dart es perezoso) y el pintor solo los dibuja: son ~5.800 puntos y

@@ -12,9 +12,13 @@ import sys
 import logica
 from notificador import avisar_terremoto
 
-logica.cargar_copia()
+# Se pide al ROA antes de elegir: la copia en disco puede estar atrasada y
+# acabaríamos avisando de un terremoto de ayer.
+# En un proceso nuevo ``primera_carga_hecha`` es False, así que esta primera
+# lectura solo rellena el historial y no envía nada por su cuenta.
+logica.actualizar()
 if not logica.historial:
-    logica.actualizar()
+    logica.cargar_copia()
 
 if not logica.historial:
     print("No hay terremotos: el ROA no ha devuelto nada.")

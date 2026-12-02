@@ -40,7 +40,7 @@ const enviados = [];
 globalThis.fetch = async (url, opciones = {}) => {
   const u = String(url);
 
-  if (u.includes('150.214.94.17')) {
+  if (u.includes('alertes.roa.es')) {
     return Response.json({ generated: new Date().toISOString(), stale: false, n: eventosRoa.length, eventos: eventosRoa });
   }
   if (u.includes('oauth2.googleapis.com')) {

@@ -54,7 +54,9 @@ async function revisar(env, enviar = true) {
     // Se guarda el cuerpo del error: sin él es imposible saber si el ROA
     // bloquea por IP, por cabecera o porque está caído.
     const detalle = (await respuesta.text()).slice(0, 300);
-    return { ok: false, error: `El ROA respondió ${respuesta.status}`, detalle };
+    const fallo = { ok: false, error: `El ROA respondió ${respuesta.status}`, detalle };
+    await apuntarUltimo(env, fallo);
+    return fallo;
   }
 
   const datos = await respuesta.json();
@@ -64,13 +66,16 @@ async function revisar(env, enviar = true) {
     ids: {},
     arrancado: false,
   };
+  const antes = JSON.stringify(estado);
 
   // Primera ejecución: se apunta el histórico sin avisar de nada.
   if (!estado.arrancado) {
     for (const e of eventos) estado.ids[e.id] = e.mag;
     estado.arrancado = true;
     await env.ESTADO.put('estado', JSON.stringify(estado));
-    return { ok: true, arranque: true, apuntados: eventos.length };
+    const arranque = { ok: true, arranque: true, apuntados: eventos.length };
+    await apuntarUltimo(env, arranque);
+    return arranque;
   }
 
   const candidatos = eventos.filter((e) => {
@@ -81,6 +86,7 @@ async function revisar(env, enviar = true) {
 
   const enviados = [];
   const descartados = [];
+  const errores = [];
   const minutosMaximos = Number(env.MINUTOS_MAXIMOS ?? MINUTOS_MAXIMOS_POR_DEFECTO);
 
   for (const e of candidatos) {
@@ -90,6 +96,7 @@ async function revisar(env, enviar = true) {
     } else if (enviar) {
       const resultado = await enviarAviso(env, e);
       if (resultado.ok) enviados.push(e.id);
+      else errores.push({ id: e.id, motivo: resultado.motivo });
     }
     estado.ids[e.id] = e.mag;
   }
@@ -99,8 +106,33 @@ async function revisar(env, enviar = true) {
   for (const e of eventos) vivos[e.id] = estado.ids[e.id] ?? e.mag;
   estado.ids = vivos;
 
-  await env.ESTADO.put('estado', JSON.stringify(estado));
-  return { ok: true, candidatos: candidatos.length, enviados, descartados };
+  // El plan gratuito de KV da 1000 escrituras al día y el cron corre cada
+  // minuto: solo se escribe cuando el estado cambia de verdad.
+  const despues = JSON.stringify(estado);
+  if (despues !== JSON.stringify(antes)) {
+    await env.ESTADO.put('estado', despues);
+  }
+
+  const resumen = { ok: true, candidatos: candidatos.length, enviados, descartados, errores };
+  if (enviados.length || errores.length || descartados.length) {
+    await apuntarUltimo(env, resumen);
+  }
+  return resumen;
+}
+
+/**
+ * Deja en KV el resultado de la última pasada que hizo algo, para poder
+ * diagnosticar sin `wrangler tail`. Si falla, no debe romper el aviso.
+ */
+async function apuntarUltimo(env, resumen) {
+  try {
+    await env.ESTADO.put(
+      'ultimo',
+      JSON.stringify({ ...resumen, cuando: new Date().toISOString() }),
+    );
+  } catch {
+    /* el diagnóstico es lo de menos */
+  }
 }
 
 // ---------------------------------------------------------------------------

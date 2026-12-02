@@ -14,17 +14,25 @@ class ServicioWebROA {
   /// RD-06: el backend avisa de que sus datos no están al día.
   bool desactualizadoEnOrigen = false;
 
+  /// Dirección elegida por el usuario en Ajustes. Manda sobre todo lo demás.
+  static String? basePersonalizada;
+
   // Dirección del backend según dónde se ejecute la app.
   // Se puede fijar al compilar con:
   //   flutter build apk --dart-define=API_BASE=http://192.168.1.35:8000
   static const String _baseFijada = String.fromEnvironment('API_BASE');
 
-  static String get _baseUrl {
-    if (_baseFijada.isNotEmpty) return _baseFijada;      // la que se pase al compilar
+  /// Dirección que se usa ahora mismo. Prioridad: Ajustes > compilación > plataforma.
+  static String get baseUrl {
+    final elegida = basePersonalizada;
+    if (elegida != null && elegida.isNotEmpty) return elegida;
+    if (_baseFijada.isNotEmpty) return _baseFijada;
     if (kIsWeb) return 'http://127.0.0.1:8000';        // navegador
     if (Platform.isAndroid) return 'http://10.0.2.2:8000'; // emulador Android
     return 'http://127.0.0.1:8000';                     // Windows, macOS, Linux, simulador iOS
   }
+
+  static String get _baseUrl => baseUrl;
 
   Future<List<Terremoto>> obtenerLista() async {
     if (sinConexion) throw Exception('Sin conexión');

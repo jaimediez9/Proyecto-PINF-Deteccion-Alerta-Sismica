@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:frontend/resources/models/modelos.dart';
 import 'package:frontend/resources/data/servicio_web_roa.dart';
 import 'package:frontend/resources/notifications/servicio_avisos.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter/widgets.dart';
 
 class GestorApp extends ChangeNotifier {
@@ -81,6 +82,50 @@ class GestorApp extends ChangeNotifier {
 
   /// Arranca Firebase y deja el dispositivo suscrito según los ajustes.
   Future<void> iniciarAvisos() => avisos.iniciar(config);
+
+  // ---------- dirección del servidor ----------
+
+  static const _claveServidor = 'servidor';
+
+  /// Total de terremotos descargados, sin filtros.
+  int get total => _cache.length;
+
+  /// Dirección del backend que se está usando.
+  String get servidor => ServicioWebROA.baseUrl;
+
+  /// Recupera la dirección guardada en Ajustes (si la hay).
+  Future<void> cargarPreferencias() async {
+    final prefs = await SharedPreferences.getInstance();
+    final guardada = prefs.getString(_claveServidor);
+    if (guardada != null && guardada.isNotEmpty) {
+      ServicioWebROA.basePersonalizada = guardada;
+    }
+  }
+
+  /// Cambia el servidor, lo guarda y recarga. Devuelve el error, o null si fue bien.
+  Future<String?> cambiarServidor(String direccion) async {
+    final limpia = direccion.trim().replaceAll(RegExp(r'/+$'), '');
+    final uri = Uri.tryParse(limpia);
+    if (uri == null || !uri.hasScheme || !uri.hasAuthority) {
+      return 'Dirección no válida. Ejemplo: https://mi-servidor.ejemplo.com';
+    }
+
+    ServicioWebROA.basePersonalizada = limpia;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_claveServidor, limpia);
+    await actualizar();
+    notifyListeners();
+    return null;
+  }
+
+  /// Vuelve a la dirección de fábrica (la que trae la compilación).
+  Future<void> restaurarServidor() async {
+    ServicioWebROA.basePersonalizada = null;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.remove(_claveServidor);
+    await actualizar();
+    notifyListeners();
+  }
 
   Future<void> enviarRespuesta(RespuestaSentido r) =>
       _servicio.enviarRespuesta(r);

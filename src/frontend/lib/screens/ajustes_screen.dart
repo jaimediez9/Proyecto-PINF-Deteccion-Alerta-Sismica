@@ -130,6 +130,7 @@ class AjustesPage extends StatelessWidget {
                       Navigator.push(context, MaterialPageRoute(builder: (_) => const InfoPage())),
                 ),
               ]),
+              grupo('Servidor', [const _CampoServidor()]),
               grupo('Demostración', [
                 SwitchListTile(
                     title: const Text('Simular servicio sin conexión'),
@@ -140,5 +141,79 @@ class AjustesPage extends StatelessWidget {
             ]),
           );
         },
+      );
+}
+
+/// Campo para cambiar la dirección del backend sin recompilar la app.
+class _CampoServidor extends StatefulWidget {
+  const _CampoServidor();
+
+  @override
+  State<_CampoServidor> createState() => _CampoServidorState();
+}
+
+class _CampoServidorState extends State<_CampoServidor> {
+  late final TextEditingController _texto = TextEditingController(text: gestor.servidor);
+  bool _probando = false;
+
+  @override
+  void dispose() {
+    _texto.dispose();
+    super.dispose();
+  }
+
+  Future<void> _guardar() async {
+    setState(() => _probando = true);
+    final error = await gestor.cambiarServidor(_texto.text);
+    if (!mounted) return;
+    setState(() => _probando = false);
+
+    final mensaje = error ??
+        (gestor.desactualizado
+            ? 'No responde: ${gestor.servidor}'
+            : 'Conectado · ${gestor.total} terremotos');
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(mensaje)));
+    _texto.text = gestor.servidor;
+  }
+
+  Future<void> _restablecer() async {
+    await gestor.restaurarServidor();
+    if (!mounted) return;
+    _texto.text = gestor.servidor;
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text('Dirección restablecida: ${gestor.servidor}')));
+  }
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 6),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const Text('Dirección del servicio de datos',
+              style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+          const SizedBox(height: 4),
+          Text('Todos los móviles que usen la app deben apuntar aquí.',
+              style: TextStyle(fontSize: 12, color: mutedOf(context))),
+          const SizedBox(height: 10),
+          TextField(
+            controller: _texto,
+            keyboardType: TextInputType.url,
+            autocorrect: false,
+            decoration: const InputDecoration(
+              isDense: true,
+              border: OutlineInputBorder(),
+              hintText: 'https://mi-servidor.ejemplo.com',
+            ),
+          ),
+          const SizedBox(height: 10),
+          Row(children: [
+            FilledButton(
+              onPressed: _probando ? null : _guardar,
+              child: Text(_probando ? 'Probando…' : 'Guardar y probar'),
+            ),
+            const SizedBox(width: 8),
+            TextButton(
+                onPressed: _probando ? null : _restablecer, child: const Text('Restablecer')),
+          ]),
+        ]),
       );
 }

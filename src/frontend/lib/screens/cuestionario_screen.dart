@@ -25,7 +25,7 @@ class _CuestionarioPageState extends State<CuestionarioPage> {
   Widget build(BuildContext context) => Scaffold(
         appBar: AppBar(title: const Text('¿Lo has sentido?')),
         body: ListView(padding: const EdgeInsets.all(16), children: [
-          Text('Tu respuesta ayuda a estimar cómo se percibió el sismo. Son 3 preguntas. '
+          Text('Tu respuesta ayuda a estimar cómo se percibió el seísmo. Son 3 preguntas. '
               'No se piden nombres ni datos de contacto.',
               style: TextStyle(fontSize: 13, color: mutedOf(context))),
           const SizedBox(height: 16),

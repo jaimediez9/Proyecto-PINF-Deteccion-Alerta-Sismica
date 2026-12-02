@@ -33,7 +33,7 @@ class App extends StatelessWidget {
   Widget build(BuildContext context) => ListenableBuilder(
         listenable: gestor,
         builder: (_, __) => MaterialApp(
-          title: 'Sismos ROA',
+          title: 'SISMO',
           debugShowCheckedModeBanner: false,
           themeMode: switch (gestor.config.tema) {
             TemaPreferido.claro => ThemeMode.light,

@@ -2,7 +2,7 @@ import '../models/modelos.dart';
 
 /// Topics de magnitud que publica el backend (`app/services/topic_router.py`).
 ///
-/// Suscribirse a `mg_mayor_k` significa "quiero avisos de sismos con
+/// Suscribirse a `mg_mayor_k` significa "quiero avisos de seísmos con
 /// magnitud >= k". El backend manda el aviso a **todos** los niveles que
 /// cubre el terremoto, así que basta con el nivel más alto que pida el
 /// usuario para no recibir avisos por debajo de su umbral.

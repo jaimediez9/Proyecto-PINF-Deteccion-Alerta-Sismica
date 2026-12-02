@@ -40,7 +40,7 @@ class Menu extends StatelessWidget {
                           icono: Icons.info_outline,
                           titulo: 'Información',
                           descripcion:
-                              'El ROA, su red sísmica y qué es un sismo',
+                              'El ROA, su red sísmica y qué es un seísmo',
                           onTap: () {},
                         ),
 

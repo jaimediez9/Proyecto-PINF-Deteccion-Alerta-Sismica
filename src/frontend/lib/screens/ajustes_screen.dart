@@ -43,7 +43,7 @@ class AjustesPage extends StatelessWidget {
                     value: c.sonido,
                     onChanged: c.avisos ? (v) => gestor.cambiar(() => c.sonido = v) : null),
                 ListTile(
-                    title: Text('Avisar de sismos de magnitud ≥ '
+                    title: Text('Avisar de seísmos de magnitud ≥ '
                         '${c.magAvisos.clamp(1.0, 3.0).toStringAsFixed(1)}'),
                     subtitle: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                       Slider(

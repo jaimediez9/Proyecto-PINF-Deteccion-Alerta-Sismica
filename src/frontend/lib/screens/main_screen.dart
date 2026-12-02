@@ -210,7 +210,7 @@ class _MainScreenState extends State<MainScreen> {
                 children: [
                   Expanded(
                     child: Text(
-                      '${terremotosFiltrados.length} sismos · $periodo',
+                      '${terremotosFiltrados.length} seísmos · $periodo',
                       style: const TextStyle(
                         fontSize: 14,
                         fontWeight: FontWeight.bold,

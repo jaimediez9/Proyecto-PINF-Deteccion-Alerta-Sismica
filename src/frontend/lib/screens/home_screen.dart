@@ -57,7 +57,7 @@ class _HomePageState extends State<HomePage> {
                 padding: const EdgeInsets.fromLTRB(16, 14, 16, 8),
                 child: Row(children: [
                   Expanded(
-                      child: Text('${lista.length} sismos · ${gestor.periodo.largo}',
+                      child: Text('${lista.length} seísmos · ${gestor.periodo.largo}',
                           style: TextStyle(
                               fontSize: 13, fontWeight: FontWeight.w600, color: mutedOf(context)))),
                   Icon(Icons.circle,
@@ -117,7 +117,7 @@ class _HomePageState extends State<HomePage> {
             const SizedBox(width: 12),
             const Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text('Sismos',
+                Text('SISMO',
                     style: TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w700)),
                 Text('Real Observatorio de la Armada',
                     style: TextStyle(color: Color(0xFFC7D4E8), fontSize: 12)),

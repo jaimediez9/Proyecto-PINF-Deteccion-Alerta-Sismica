@@ -58,7 +58,7 @@ class MainHeader extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'Sismos',
+                      'SISMO',
                       style: TextStyle(
                         color: Colors.white,
                         fontSize: 20,

@@ -105,7 +105,8 @@ class GestorApp extends ChangeNotifier {
     if (guardada != null && guardada.isNotEmpty) {
       ServicioWebROA.basePersonalizada = guardada;
     }
-    sinServidor = prefs.getBool(_claveSinServidor) ?? true;
+    sinServidor = prefs.getBool(_claveSinServidor) ??
+        !ServicioWebROA.hayServidorFijado; // con API_BASE se arranca en modo servidor
   }
 
   /// Activa o desactiva el modo sin servidor (datos directos del ROA).

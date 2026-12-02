@@ -39,6 +39,10 @@ class ServicioWebROA {
     return 'http://127.0.0.1:8000';                     // Windows, macOS, Linux, simulador iOS
   }
 
+  /// Si la compilación trae una dirección de backend, la app arranca usándola
+  /// en vez de ir directa al ROA.
+  static bool get hayServidorFijado => _baseFijada.isNotEmpty;
+
   static String get _baseUrl => baseUrl;
 
   Future<List<Terremoto>> obtenerLista({bool forzar = false}) async {

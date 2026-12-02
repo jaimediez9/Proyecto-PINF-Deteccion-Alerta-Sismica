@@ -73,4 +73,18 @@ def avisar_terremoto(terremoto) -> list[str]:
     gestor = _obtener_notificador()
     if gestor is None:
         return []
+
+    if os.getenv("AVISOS_SOLO_MAGNITUD") == "1":
+        # La app todavía solo se suscribe a topics de magnitud. Una condición
+        # que exija además un topic de zona no la cumple ningún móvil, así que
+        # el aviso se enviaría sin que lo reciba nadie.
+        from app.services.fcm import construir_mensaje
+        from app.services.topic_router import magnitude_topics
+
+        topics = magnitude_topics(terremoto.magnitud)
+        if not topics:
+            return []
+        condicion = " || ".join(f"'{topic}' in topics" for topic in topics)
+        return [gestor.enviador.enviar(construir_mensaje(condicion, terremoto))]
+
     return gestor.avisar(terremoto)

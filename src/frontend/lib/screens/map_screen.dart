@@ -244,17 +244,9 @@ class _MapaPageState extends State<MapaPage> {
           child: Row(mainAxisSize: MainAxisSize.min, children: [
             for (final p in Periodo.values)
               GestureDetector(
-                onTap: () {
-                  setState(() => _periodo = p);
-                  // Al cambiar de periodo hay que reencuadrar: con 30 días los
-                  // seísmos ocupan otra zona y si no, se sale de la pantalla.
-                  final pantalla = _encuadre;
-                  if (pantalla != null) {
-                    WidgetsBinding.instance.addPostFrameCallback((_) {
-                      if (mounted) _encajar(pantalla);
-                    });
-                  }
-                },
+                // Cambiar de periodo no toca la vista: se mantienen el zoom y
+                // la posición, que es lo que se espera al comparar periodos.
+                onTap: () => setState(() => _periodo = p),
                 child: Container(
                   padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                   decoration: BoxDecoration(

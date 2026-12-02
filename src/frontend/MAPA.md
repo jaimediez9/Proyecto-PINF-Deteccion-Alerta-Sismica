@@ -100,7 +100,7 @@ pantalla de móvil.
 
 ## 5. Límites administrativos
 
-`lib/resources/data/fronteras.dart` (172 KB) trae dos capas, generadas por
+`lib/resources/data/fronteras.dart` (97 KB) trae dos capas, generadas por
 `tools/generar_fronteras.py` a partir de Natural Earth 10m
 `ne_10m_admin_1_states_provinces` (dominio público):
 
@@ -114,8 +114,19 @@ pantalla de móvil.
 Los nombres de las comunidades aparecen a partir de 1,6 de zoom, en el punto
 representativo de cada una.
 
+Dos cosas hay que hacer bien en el generador o se ve el defecto al instante:
+
+1. **Unir las líneas antes de simplificar.** Simplificando el borde de cada
+   polígono por separado, la misma frontera se mueve distinto en cada lado y
+   quedan dos líneas descuadradas entre comunidades vecinas.
+2. **Recortar contra la tierra que dibuja el mapa.** El borde de cada provincia
+   incluye su costa, y esa costa viene del dataset 10m, que no coincide con el
+   `ne_50m_land` de `costa.dart`: salía una línea por el mar en Andalucía. Se
+   recortan los bordes contra la tierra 50m retirada 2 km hacia dentro, así que
+   terminan antes de la costa en vez de duplicarla.
+
 Los trazados se construyen **una sola vez** (`final` de nivel superior, que en
-Dart es perezoso) y el pintor solo los dibuja: son ~10.000 segmentos y
+Dart es perezoso) y el pintor solo los dibuja: son ~5.800 puntos y
 reconstruirlos en cada fotograma del arrastre se nota.
 
 Para regenerarlos (si cambia la ventana o el nivel de detalle):
@@ -124,8 +135,9 @@ Para regenerarlos (si cambia la ventana o el nivel de detalle):
 /tmp/geoenv/bin/python tools/generar_fronteras.py
 ```
 
-Los nombres de provincia del mapa `COMUNIDADES` del script están contrastados
-con el dataset: si se escribe mal uno, el script falla en vez de dibujar la
+Necesita `/tmp/ne10_admin1.geojson` y `/tmp/ne50.geojson` (el mismo de la
+costa). Los nombres de provincia del mapa `COMUNIDADES` están contrastados con
+el dataset: si se escribe mal uno, el script falla en vez de dibujar la
 comunidad incompleta.
 
 ## 6. Capas del pintor
@@ -151,9 +163,10 @@ provisional = aro discontinuo de 12 arcos, como en la leyenda.
 
 El mapa tiene su **propio selector de periodo** (24 h / 7 días / 30 días),
 inicializado con el de la portada pero independiente: se puede mirar la última
-semana sin cambiar el filtro de la lista. Al cambiarlo, la cámara se reencuadra
-sobre los seísmos de ese periodo. La magnitud mínima y la zona sí se comparten,
-porque son el mismo filtro de datos (`gestor.filtradosCon(periodo)`).
+semana sin cambiar el filtro de la lista. Cambiar de periodo **no toca la
+vista**: se mantienen el zoom y la posición, que es lo que se espera al
+comparar dos periodos. La magnitud mínima y la zona sí se comparten, porque son
+el mismo filtro de datos (`gestor.filtradosCon(periodo)`).
 
 Todo control colocado a distancia fija del borde suma `huecoSistema(context)`
 (`MediaQuery.viewPadding.bottom`), porque con los tres botones de Android la

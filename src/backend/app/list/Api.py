@@ -24,8 +24,18 @@ app.add_middleware(
 
 @app.get("/terremotos")
 def listar_terremotos():
-    # Devuelve todos, del más reciente al más antiguo (logica ya los mantiene ordenados)
-    return logica.historial
+    # CAMBIO: sobre con la frescura de los datos (RD-06). Antes era una lista
+    # pelada y la app no podía distinguir datos frescos de datos de hace horas.
+    estado = logica.estado()
+    with logica.candado:
+        eventos = list(logica.historial)
+    return {
+        "generated": estado["generated"],
+        "stale": estado["stale"],
+        "edad_s": estado["edad_s"],
+        "n": len(eventos),
+        "eventos": eventos,
+    }
 
 
 @app.get("/notificaciones")

@@ -176,5 +176,5 @@ class _MapaPageState extends State<MapaPage> {
 class _AvisoMapaEsquematico extends StatelessWidget {
   const _AvisoMapaEsquematico();
   @override
-  Widget build(BuildContext context) => Container(padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7), decoration: BoxDecoration(color: cardOf(context).withOpacity(.92), borderRadius: BorderRadius.circular(10)), child: const Text('Mapa esquemático · ubicaciones simuladas', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w600)));
+  Widget build(BuildContext context) => Container(padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7), decoration: BoxDecoration(color: cardOf(context).withOpacity(.92), borderRadius: BorderRadius.circular(10)), child: const Text('Mapa esquemático · no apto para localización precisa', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w600)));
 }

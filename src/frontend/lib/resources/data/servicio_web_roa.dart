@@ -11,6 +11,9 @@ import 'package:http/http.dart' as http;
 class ServicioWebROA {
   bool sinConexion = false; // lo usa el interruptor "simular sin conexión" de Ajustes
 
+  /// RD-06: el backend avisa de que sus datos no están al día.
+  bool desactualizadoEnOrigen = false;
+
   // Dirección del backend según dónde se ejecute la app.
   // Se puede fijar al compilar con:
   //   flutter build apk --dart-define=API_BASE=http://192.168.1.35:8000
@@ -34,7 +37,12 @@ class ServicioWebROA {
       throw Exception('Error del servidor: ${respuesta.statusCode}');
     }
 
-    final List<dynamic> datos = jsonDecode(utf8.decode(respuesta.bodyBytes));
+    final dynamic cuerpo = jsonDecode(utf8.decode(respuesta.bodyBytes));
+    // El backend devuelve {generated, stale, n, eventos}. Se admite también la
+    // lista pelada por si queda sirviendo una versión anterior.
+    final List<dynamic> datos =
+        cuerpo is List ? cuerpo : (cuerpo['eventos'] as List<dynamic>);
+    desactualizadoEnOrigen = cuerpo is Map && cuerpo['stale'] == true;
     return datos
         .map((e) => Terremoto.fromJson(e as Map<String, dynamic>))
         .toList();

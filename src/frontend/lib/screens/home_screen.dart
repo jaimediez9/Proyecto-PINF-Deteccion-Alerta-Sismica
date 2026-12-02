@@ -52,7 +52,6 @@ class _HomePageState extends State<HomePage> {
             drawer: const MenuLateral(),
             body: Column(children: [
               _cabecera(context),
-              Container(width: double.infinity, color: const Color(0xFFE8EEF7), padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6), child: const Text('DATOS DE DEMOSTRACIÓN · No proceden del servicio real del ROA', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: Color(0xFF0B2545)))),
               if (gestor.desactualizado) _bannerOffline(),
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 14, 16, 8),

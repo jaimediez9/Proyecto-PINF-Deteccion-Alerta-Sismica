@@ -60,7 +60,9 @@ class GestorApp extends ChangeNotifier {
       estaciones = await _servicio.obtenerEstaciones();
 
       ultimaDescarga = DateTime.now();
-      desactualizado = false;
+      // RD-06: si el backend avisa de que sus datos no están al día, se muestra
+      // igual que cuando no hay conexión.
+      desactualizado = _servicio.desactualizadoEnOrigen;
     } catch (_) {
       desactualizado = true;
     } finally {

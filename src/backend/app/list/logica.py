@@ -3,6 +3,8 @@ import json
 import os
 import threading
 import time
+from datetime import datetime, timezone
+
 import requests
 
 # Cambio mínimo de magnitud para reavisar (RF-20). Lo aporta el bridge de FCM;
@@ -34,6 +36,12 @@ pendientes_notificar = []   # terremotos nuevos que aún no se han entregado com
 eventos_crudos = {}         # NUEVO: {id: json original}, solo sirve para guardar la copia en disco
 primera_carga_hecha = False # NUEVO: evita notificar todo el histórico la primera vez
 candado = threading.Lock()  # NUEVO: evita que el bucle automático y /actualizar se pisen
+
+# RD-06: frescura de los datos. ``desactualizado`` pasa a True cuando la última
+# lectura del ROA falló; ``ultima_lectura`` es cuándo se leyó bien por última vez.
+desactualizado = False
+ultima_lectura = None
+stale_origen = False
 
 
 # ---------------------------------------------------------------------------
@@ -144,13 +152,13 @@ def procesar_terremotos(datos_json: list[dict]) -> list[Terremoto]:
     return novedades
 
 
-def descargar_datos() -> list[dict] | None:
+def descargar_datos() -> dict | None:
     try:
         respuesta = requests.get(URL_SERVICIO, timeout=5.0)
         respuesta.raise_for_status()
-        # CAMBIO: el json de /api/ultimos es un diccionario y los terremotos
-        # están dentro de la clave "eventos" (antes se devolvía el json entero).
-        return respuesta.json()["eventos"]
+        # CAMBIO: se devuelve el diccionario completo, no solo "eventos", para
+        # poder leer también "stale" y "generated" (RD-06).
+        return respuesta.json()
 
     except Exception as error:
         print(f"No se pudo leer el origen: {error}")
@@ -159,12 +167,42 @@ def descargar_datos() -> list[dict] | None:
 
 # Descarga los datos y revisa si están vistos, devuelve los no vistos/nuevos
 def actualizar() -> list[Terremoto]:
-    # CAMBIO: antes se llamaba descargar_datos(URL_SERVICIO) pero esa función no recibe nada
+    """Lee el origen y devuelve las novedades, anotando si los datos están frescos."""
+    global desactualizado, ultima_lectura, stale_origen
+
     datos = descargar_datos()
-    # CAMBIO: si la descarga falla (None) no se procesa nada, y la API sigue con lo que tenía
+    # CAMBIO: si la descarga falla (None) no se procesa nada, la API sigue con lo
+    # que tenía... pero marcado como desactualizado (RD-06).
     if datos is None:
+        desactualizado = True
         return []
-    return procesar_terremotos(datos)
+
+    eventos = datos.get("eventos")
+    if not isinstance(eventos, list):
+        print("El origen no trae una lista de eventos")
+        desactualizado = True
+        return []
+
+    ultima_lectura = datetime.now(timezone.utc)
+    stale_origen = bool(datos.get("stale"))
+    desactualizado = False
+    return procesar_terremotos(eventos)
+
+
+def estado() -> dict:
+    """Frescura de los datos, tal como la necesita RD-06.
+
+    Se considera desactualizado si la última lectura falló, si el propio ROA lo
+    marca (``stale``) o si han pasado más de 10 minutos sin leer.
+    """
+    if ultima_lectura is None:
+        return {"stale": True, "generated": None, "edad_s": None}
+    edad = (datetime.now(timezone.utc) - ultima_lectura).total_seconds()
+    return {
+        "stale": desactualizado or stale_origen or edad > 600,
+        "generated": ultima_lectura.isoformat(),
+        "edad_s": round(edad, 1),
+    }
 
 
 def guardar_copia():

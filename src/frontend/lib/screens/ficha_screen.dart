@@ -40,7 +40,9 @@ class FichaPage extends StatelessWidget {
       appBar: AppBar(title: const Text('Ficha del terremoto'), actions: [
         IconButton(tooltip: 'Compartir', icon: const Icon(Icons.share_outlined), onPressed: compartir),
       ]),
-      body: ListView(padding: const EdgeInsets.fromLTRB(16, 20, 16, 32), children: [
+      body: ListView(
+          padding: EdgeInsets.fromLTRB(16, 20, 16, 32 + huecoSistema(context)),
+          children: [
         Row(children: [
           MagBadge(q.mag, q.tipo, size: 84),
           const SizedBox(width: 16),

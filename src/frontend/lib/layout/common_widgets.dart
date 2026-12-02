@@ -43,3 +43,12 @@ class EstadoChip extends StatelessWidget {
     );
   }
 }
+
+/// Hueco que ocupa la barra de navegación del sistema en la parte de abajo.
+///
+/// Con los tres botones de Android son ~48 px lógicos; con la barra de gestos,
+/// ~24; en web y escritorio, 0. Si un botón o un pie se coloca a una distancia
+/// fija del borde, queda justo debajo de esa barra y no se puede pulsar: hay
+/// que sumarle este valor (`bottom: 20 + huecoSistema(context)`).
+double huecoSistema(BuildContext context) =>
+    MediaQuery.viewPaddingOf(context).bottom;

@@ -128,6 +128,8 @@ class _MapaPageState extends State<MapaPage> {
       ]),
       body: LayoutBuilder(builder: (context, box) {
         final pantalla = Size(box.maxWidth, box.maxHeight);
+        // Hueco de la barra de navegación del sistema: botones, gestos, etc.
+        final hueco = huecoSistema(context);
         if (_encuadre != pantalla) {
           _encuadre = pantalla;
           WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -192,11 +194,11 @@ class _MapaPageState extends State<MapaPage> {
               child: _leyenda
                   ? GestureDetector(onTap: () => setState(() => _leyenda = false), child: _leyendaAbierta(context))
                   : _botonMapa(context, Icons.legend_toggle, 'Leyenda', () => setState(() => _leyenda = true))),
-          const Positioned(left: 12, bottom: 12, child: _AvisoMapa()),
+          Positioned(left: 12, bottom: 12 + hueco, child: const _AvisoMapa()),
           // Zoom
           Positioned(
             right: 12,
-            bottom: sel == null ? 84 : 250,
+            bottom: (sel == null ? 84 : 250) + hueco,
             child: Column(children: [
               _botonMapa(context, Icons.add, 'Acercar', () => _zoom(1.6)),
               const SizedBox(height: 8),
@@ -208,7 +210,7 @@ class _MapaPageState extends State<MapaPage> {
           ),
           Positioned(
             right: 12,
-            bottom: sel == null ? 24 : 190,
+            bottom: (sel == null ? 24 : 190) + hueco,
             child: FloatingActionButton.small(
               backgroundColor: cardOf(context),
               foregroundColor: azul,
@@ -273,7 +275,7 @@ class _MapaPageState extends State<MapaPage> {
   }
 
   Widget _hoja(BuildContext context, Terremoto q) => Container(
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+        padding: EdgeInsets.fromLTRB(16, 12, 16, 24 + huecoSistema(context)),
         decoration: BoxDecoration(
             color: cardOf(context),
             borderRadius: const BorderRadius.vertical(top: Radius.circular(22)),

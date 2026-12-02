@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:frontend/resources/theme/app_theme.dart';
+import 'package:frontend/layout/common_widgets.dart';
 import 'package:frontend/resources/legal_text.dart';
 import 'package:frontend/screens/info_screen.dart';
 import 'package:frontend/screens/consejos_screen.dart';
@@ -53,7 +54,8 @@ class MenuLateral extends StatelessWidget {
         Container(
           width: double.infinity,
           color: navy,
-          padding: EdgeInsets.fromLTRB(16, MediaQuery.of(context).padding.top + 16, 16, 24),
+          padding: EdgeInsets.fromLTRB(
+              16, MediaQuery.of(context).padding.top + 16, 16, 24 + huecoSistema(context)),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Align(
               alignment: Alignment.centerRight,

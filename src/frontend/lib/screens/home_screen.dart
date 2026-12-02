@@ -88,13 +88,20 @@ class _HomePageState extends State<HomePage> {
                                         style: TextStyle(color: mutedOf(context)))))
                           ])
                         : ListView.separated(
-                            padding: const EdgeInsets.fromLTRB(12, 0, 12, 100),
+                            // El hueco de abajo deja sitio al pie y a la barra
+                            // de navegación del sistema.
+                            padding: EdgeInsets.fromLTRB(
+                                12, 0, 12, 100 + huecoSistema(context)),
                             itemCount: lista.length,
                             separatorBuilder: (_, __) => const SizedBox(height: 8),
                             itemBuilder: (_, i) => _fila(lista[i]),
                           ),
                   ),
-                  Positioned(left: 16, right: 16, bottom: 20, child: _pie(context)),
+                  Positioned(
+                      left: 16,
+                      right: 16,
+                      bottom: 20 + huecoSistema(context),
+                      child: _pie(context)),
                 ]),
               ),
             ]),
@@ -292,7 +299,7 @@ class _HomePageState extends State<HomePage> {
         builder: (_) => ListenableBuilder(
           listenable: gestor,
           builder: (context, _) => Padding(
-            padding: const EdgeInsets.fromLTRB(20, 0, 20, 28),
+            padding: EdgeInsets.fromLTRB(20, 0, 20, 28 + huecoSistema(context)),
             child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
               const Text('Filtros', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
               const SizedBox(height: 16),

@@ -69,9 +69,19 @@ npx wrangler tail
 
 - 100.000 peticiones/día (aquí son ~1.440, una por minuto).
 - Cron: hasta 5 disparadores por cuenta, frecuencia mínima 1 minuto.
-- KV: 100.000 lecturas y 1.000 escrituras al día. Aquí se escribe **una vez
-  por minuto como máximo**, y solo si hay algo nuevo; en la práctica son unas
-  pocas decenas al día.
+- KV: 100.000 lecturas y **1.000 escrituras** al día. El cron corre 1.440
+  veces, así que ninguna pasada rutinaria escribe: `estado` solo se escribe
+  cuando cambia de verdad (evento nuevo o magnitud corregida) y `ultimo`
+  (diagnóstico) como mucho cada 15 minutos, salvo cuando sale un aviso, que se
+  anota al momento.
+
+  Medido con una simulación de un día completo: **14 escrituras** en un día
+  normal y **96** con el ROA caído las 24 h.
+
+  > Cuidado con esto: `antes` ya es un string; compararlo con
+  > `JSON.stringify(antes)` lo vuelve a escapar y da distinto siempre, lo que
+  > hacía escribir `estado` en cada pasada (1.440/día, por encima del cupo).
+  > El panel de Cloudflare lo mostraba como límite del plan gratuito superado.
 
 ## Prueba local
 
@@ -84,3 +94,10 @@ node prueba_local.mjs
 Simula el ROA, el token de Google y FCM, y comprueba la lógica de avisos: que
 no repita, que reavise con +0,2 de magnitud, que no avise de eventos viejos y
 que las condiciones por magnitud salgan bien.
+
+```bash
+node simula_cuota.mjs
+```
+
+Recorre 1.440 pasadas (un día de cron) con el ROA normal y con el ROA caído, y
+cuenta las escrituras en KV. Sale con error si se pasa de las 1.000 diarias.

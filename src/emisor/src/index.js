@@ -24,6 +24,12 @@ const DELTA_APRECIABLE = 0.2;
 // variable MINUTOS_MAXIMOS (útil para probar el envío con un evento ya visto).
 const MINUTOS_MAXIMOS_POR_DEFECTO = 180;
 
+// El plan gratuito de KV da 1.000 escrituras al día y el cron corre 1.440
+// veces. Las pasadas rutinarias no deben escribir; el diagnóstico (`ultimo`)
+// se limita a una escritura cada 15 minutos como mínimo. Con los avisos, que
+// son raros y sí se anotan al momento, el peor caso queda en ~100/día.
+const MINUTOS_ENTRE_DIAGNOSTICOS = 15;
+
 export default {
   // Cron de Cloudflare: se ejecuta cada minuto.
   async scheduled(event, env, ctx) {
@@ -107,9 +113,11 @@ async function revisar(env, enviar = true) {
   estado.ids = vivos;
 
   // El plan gratuito de KV da 1000 escrituras al día y el cron corre cada
-  // minuto: solo se escribe cuando el estado cambia de verdad.
+  // minuto: solo se escribe cuando el estado cambia de verdad. `antes` ya es
+  // el JSON serializado; volver a pasarlo por JSON.stringify compara contra un
+  // literal escapado y da distinto siempre (eso escribía cada minuto).
   const despues = JSON.stringify(estado);
-  if (despues !== JSON.stringify(antes)) {
+  if (despues !== antes) {
     await env.ESTADO.put('estado', despues);
   }
 
@@ -123,12 +131,27 @@ async function revisar(env, enviar = true) {
 /**
  * Deja en KV el resultado de la última pasada que hizo algo, para poder
  * diagnosticar sin `wrangler tail`. Si falla, no debe romper el aviso.
+ *
+ * Va limitado a propósito: un ROA caído hacía que cada pasada (una por minuto)
+ * escribiera aquí, y 1.440 escrituras al día superan el cupo gratuito de KV
+ * (1.000). Los avisos se anotan al momento; el resto, como mucho cada
+ * MINUTOS_ENTRE_DIAGNOSTICOS.
  */
 async function apuntarUltimo(env, resumen) {
   try {
+    const ahora = Date.now();
+    const urgente = (resumen.enviados?.length ?? 0) > 0;
+
+    if (!urgente) {
+      const previo = await env.ESTADO.get('ultimo', 'json');
+      if (previo && ahora - (previo.cuandoMs ?? 0) < MINUTOS_ENTRE_DIAGNOSTICOS * 60000) {
+        return;
+      }
+    }
+
     await env.ESTADO.put(
       'ultimo',
-      JSON.stringify({ ...resumen, cuando: new Date().toISOString() }),
+      JSON.stringify({ ...resumen, cuando: new Date(ahora).toISOString(), cuandoMs: ahora }),
     );
   } catch {
     /* el diagnóstico es lo de menos */

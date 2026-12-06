@@ -7,7 +7,7 @@
 import { readFileSync } from 'node:fs';
 import { revisar, condicionTopics, cuerpoAviso } from './src/index.js';
 
-const clave = readFileSync('/tmp/clave_prueba.pem', 'utf8');
+const clave = readFileSync(process.env.CLAVE_PRUEBA_PEM ?? '/tmp/clave_prueba.pem', 'utf8');
 
 const almacen = new Map();
 const env = {

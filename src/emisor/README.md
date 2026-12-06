@@ -15,9 +15,12 @@ en un Worker que se ejecuta cada minuto en la nube de Cloudflare.
 1. `GET http://alertes.roa.es:20000/api/ultimos?dias=1` (una consulta, RNF-09).
    Se usa el nombre y no la IP porque Cloudflare no permite que un Worker pida
    una IP pelada (devuelve el error 1003).
-2. Compara con el estado guardado en KV:
+2. Compara con el estado guardado en KV (`id → { magnitud, updated }`):
    - evento nuevo → aviso;
-   - evento ya visto con la magnitud corregida ≥ 0,2 → reaviso (RF-20).
+   - evento ya visto **revisado por el ROA** (`updated` más reciente) y con la
+     magnitud corregida ≥ 0,2 → reaviso (RF-20). Es la misma regla que
+     `logica._merece_reaviso` del backend: sin `updated` nuevo no hay reaviso,
+     para no avisar dos veces si la magnitud oscila al refrescar.
 3. Ignora eventos de más de 3 horas (evita ráfagas si el Worker estuvo caído).
 4. Publica por `condition` en los topics `mg_mayor_N` de Firebase.
 

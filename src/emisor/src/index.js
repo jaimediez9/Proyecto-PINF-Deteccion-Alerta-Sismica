@@ -48,6 +48,22 @@ export default {
   },
 };
 
+/**
+ * El estado guarda `id -> { mag, updated }`. Las versiones anteriores guardaban
+ * solo la magnitud (un número); se aceptan al leer para que el primer despliegue
+ * con el formato nuevo no reavise de golpe de todo el histórico.
+ */
+function leerAnterior(valor) {
+  if (valor === undefined || valor === null) return null;
+  if (typeof valor === 'number') return { mag: valor, updated: null };
+  return valor;
+}
+
+/** Anota un evento en el estado con la forma nueva. */
+function anotar(estado, evento) {
+  estado.ids[evento.id] = { mag: evento.mag, updated: evento.updated ?? null };
+}
+
 async function revisar(env, enviar = true) {
   const respuesta = await fetch(URL_ROA, {
     cf: { cacheTtl: 0 },
@@ -76,7 +92,7 @@ async function revisar(env, enviar = true) {
 
   // Primera ejecución: se apunta el histórico sin avisar de nada.
   if (!estado.arrancado) {
-    for (const e of eventos) estado.ids[e.id] = e.mag;
+    for (const e of eventos) anotar(estado, e);
     estado.arrancado = true;
     await env.ESTADO.put('estado', JSON.stringify(estado));
     const arranque = { ok: true, arranque: true, apuntados: eventos.length };
@@ -85,9 +101,14 @@ async function revisar(env, enviar = true) {
   }
 
   const candidatos = eventos.filter((e) => {
-    const anterior = estado.ids[e.id];
-    if (anterior === undefined) return true;                     // nuevo
-    return Math.abs(e.mag - anterior) >= DELTA_APRECIABLE;       // corregido (RF-20)
+    const anterior = leerAnterior(estado.ids[e.id]);
+    if (!anterior) return true;                                   // nuevo
+    if (Math.abs(e.mag - anterior.mag) < DELTA_APRECIABLE) return false;
+    // RF-20: no basta con que la magnitud cambie; el ROA tiene que haber
+    // vuelto a tocar el evento (`updated` más reciente) o no sabemos si es
+    // una corrección de verdad. Misma regla que `logica._merece_reaviso`.
+    if (!anterior.updated || !e.updated) return true;
+    return Date.parse(e.updated) > Date.parse(anterior.updated);
   });
 
   const enviados = [];
@@ -104,12 +125,14 @@ async function revisar(env, enviar = true) {
       if (resultado.ok) enviados.push(e.id);
       else errores.push({ id: e.id, motivo: resultado.motivo });
     }
-    estado.ids[e.id] = e.mag;
+    anotar(estado, e);
   }
 
   // Se olvidan los eventos que ya no vienen en la respuesta (más de un día).
   const vivos = {};
-  for (const e of eventos) vivos[e.id] = estado.ids[e.id] ?? e.mag;
+  for (const e of eventos) {
+    vivos[e.id] = estado.ids[e.id] ?? { mag: e.mag, updated: e.updated ?? null };
+  }
   estado.ids = vivos;
 
   // El plan gratuito de KV da 1000 escrituras al día y el cron corre cada

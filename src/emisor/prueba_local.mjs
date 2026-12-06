@@ -87,18 +87,51 @@ eventosRoa = eventosRoa.map((e) => (e.id === 'roa2026c' ? { ...e, mag: 1.6 } : e
 r = await revisar(env);
 comprobar('no reavisa por +0.1', r.enviados.length === 0 && enviados.length === 2);
 
-// 6. Evento viejo que aparece de golpe -> no avisa (evita ráfagas atrasadas).
+// 6. Cambia la magnitud, pero el ROA no ha vuelto a tocar el evento -> no reavisa.
+eventosRoa = eventosRoa.map((e) => (e.id === 'roa2026c' ? { ...e, mag: 2.4 } : e));
+r = await revisar(env);
+comprobar('no reavisa si el ROA no revisó el evento', r.enviados.length === 0 && enviados.length === 2);
+
+// 7. La misma corrección con `updated` más reciente -> sí reavisa (RF-20).
+const updatedNuevo = new Date(Date.parse(eventosRoa.find((e) => e.id === 'roa2026c').updated) + 3_600_000).toISOString();
+eventosRoa = eventosRoa.map((e) => (e.id === 'roa2026c' ? { ...e, updated: updatedNuevo } : e));
+r = await revisar(env);
+comprobar('reavisa si la corrección es posterior', r.enviados.length === 1 && enviados.length === 3);
+
+// 8. Evento viejo que aparece de golpe -> no avisa (evita ráfagas atrasadas).
 eventosRoa = [...eventosRoa, { id: 'roa2026viejo', time: haceMinutos(600), lat: 36, lon: -6, depth: 0, mag: 3.1, mag_type: 'M', zona: 'Cádiz', region: 'Cadiz', revisado: true, updated: haceMinutos(590) }];
 r = await revisar(env);
 comprobar('no avisa de un evento de hace 10 h', r.enviados.length === 0 && r.descartados.includes('roa2026viejo'));
 
-// 7. Condiciones por magnitud.
+// 9. Condiciones por magnitud.
 comprobar('M0.4 no avisa a nadie', condicionTopics(0.4) === '');
 comprobar('M2.9 avisa a niveles 1 y 2', condicionTopics(2.9) === "'mg_mayor_1' in topics || 'mg_mayor_2' in topics");
 comprobar('M4.2 avisa a los tres', condicionTopics(4.2) === "'mg_mayor_1' in topics || 'mg_mayor_2' in topics || 'mg_mayor_3' in topics");
 
-// 8. Cuerpo del aviso.
+// 10. Cuerpo del aviso.
 const texto = cuerpoAviso({ mag: 2.9, zona: 'Golfo de Cádiz', time: '2026-12-02T15:04:25.796Z' });
 comprobar('cuerpo con hora UTC', texto === 'M2.9 en Golfo de Cádiz · 02/12 15:04 UTC');
+
+// 11. Estado con el formato antiguo (id -> magnitud): no rompe ni reavisa de golpe.
+const almacenAntiguo = new Map([
+  ['estado', JSON.stringify({ ids: { roa2026a: 2.2, roa2026b: 1.4, roa2026c: 2.4 }, arrancado: true })],
+]);
+const envAntiguo = {
+  ...env,
+  ESTADO: {
+    async get(k, tipo) {
+      const v = almacenAntiguo.get(k);
+      if (v === undefined) return null;
+      return tipo === 'json' ? JSON.parse(v) : v;
+    },
+    async put(k, v) {
+      almacenAntiguo.set(k, v);
+    },
+  },
+};
+const antesDelViejo = enviados.length;
+r = await revisar(envAntiguo);
+comprobar('acepta el estado con formato antiguo',
+  r.ok === true && r.enviados.length === 0 && enviados.length === antesDelViejo);
 
 console.log(`\nAvisos emitidos en total: ${enviados.length}`);

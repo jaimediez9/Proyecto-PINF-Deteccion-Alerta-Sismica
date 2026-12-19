@@ -8,6 +8,7 @@ import 'package:frontend/resources/notifications/servicio_avisos.dart';
 import 'package:frontend/resources/location/servicio_ubicacion.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter/widgets.dart';
+import 'dart:convert';
 
 class GestorApp extends ChangeNotifier {
   final ServicioWebROA _servicio = ServicioWebROA();
@@ -81,10 +82,16 @@ class GestorApp extends ChangeNotifier {
       _cache = await _servicio.obtenerLista(forzar: forzar);
       estaciones = await _servicio.obtenerEstaciones();
 
-      ultimaDescarga = DateTime.now();
-      // RD-06: si el backend avisa de que sus datos no están al día, se muestra
-      // igual que cuando no hay conexión.
+      // RD-06: solo actualizamos la hora si los datos vienen frescos del origen.
       desactualizado = _servicio.desactualizadoEnOrigen;
+      if (!desactualizado) {
+        ultimaDescarga = DateTime.now();
+        final prefs = await SharedPreferences.getInstance();
+        await prefs.setString(
+          _claveUltimaDescarga,
+          ultimaDescarga!.toIso8601String(),
+        );
+      }
     } catch (_) {
       desactualizado = true;
     } finally {
@@ -96,6 +103,7 @@ class GestorApp extends ChangeNotifier {
   void cambiar(VoidCallback f) {
     f();
     notifyListeners();
+    guardarPreferencias();
     // Cada cambio de ajustes recalcula la suscripción: si el usuario apaga los
     // avisos o sube la magnitud mínima, se da de baja de los topics que sobran.
     avisos.aplicar(config);
@@ -108,6 +116,8 @@ class GestorApp extends ChangeNotifier {
 
   static const _claveServidor = 'servidor';
   static const _claveSinServidor = 'sinServidor';
+  static const _claveConfig = 'configUsuario';
+  static const _claveUltimaDescarga = 'ultimaDescargaOk';
 
   /// Total de terremotos descargados, sin filtros.
   int get total => _cache.length;
@@ -124,6 +134,23 @@ class GestorApp extends ChangeNotifier {
     }
     sinServidor = prefs.getBool(_claveSinServidor) ??
         !ServicioWebROA.hayServidorFijado; // con API_BASE se arranca en modo servidor
+      
+    final configJson = prefs.getString(_claveConfig);
+    if (configJson != null) {
+      try {
+        config.cargarDesdeJson(jsonDecode(configJson) as Map<String, dynamic>);
+      } catch (_) {}
+    }
+
+    final fechaGuardada = prefs.getString(_claveUltimaDescarga);
+    if (fechaGuardada != null) {
+      ultimaDescarga = DateTime.tryParse(fechaGuardada);
+    }
+  }
+
+  Future<void> guardarPreferencias() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_claveConfig, jsonEncode(config.toJson()));
   }
 
   /// Activa o desactiva el modo sin servidor (datos directos del ROA).
@@ -176,6 +203,7 @@ class GestorApp extends ChangeNotifier {
       posicionUsuario = null;
       config.ubicacion = false;
     }
+    guardarPreferencias();
     notifyListeners();
     return r.estado;
   }
@@ -185,6 +213,7 @@ class GestorApp extends ChangeNotifier {
     posicionUsuario = null;
     estadoUbicacion = EstadoUbicacion.desactivada;
     config.ubicacion = false;
+    guardarPreferencias();
     notifyListeners();
   }
 

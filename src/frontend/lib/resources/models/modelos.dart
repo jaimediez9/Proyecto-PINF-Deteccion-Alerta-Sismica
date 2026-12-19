@@ -94,4 +94,42 @@ class ConfigUsuario {
 
   bool millas = false;
   TemaPreferido tema = TemaPreferido.sistema;
+
+  Map<String, dynamic> toJson() => {
+        'avisos': avisos,
+        'sonido': sonido,
+        'horaUTC': horaUTC,
+        'ubicacion': ubicacion,
+        'magAvisos': magAvisos,
+        'radioKm': radioKm,
+        'tipoZona': tipoZona.name,
+        'millas': millas,
+        'tema': tema.name,
+      };
+
+  void cargarDesdeJson(Map<String, dynamic> j) {
+    avisos = j['avisos'] as bool? ?? avisos;
+    sonido = j['sonido'] as bool? ?? sonido;
+    horaUTC = j['horaUTC'] as bool? ?? horaUTC;
+    ubicacion = j['ubicacion'] as bool? ?? ubicacion;
+    magAvisos = (j['magAvisos'] as num?)?.toDouble() ?? magAvisos;
+    radioKm = (j['radioKm'] as num?)?.toDouble() ?? radioKm;
+    millas = j['millas'] as bool? ?? millas;
+
+    final nombreZona = j['tipoZona'] as String?;
+    if (nombreZona != null) {
+      tipoZona = TipoZona.values.firstWhere(
+        (e) => e.name == nombreZona,
+        orElse: () => tipoZona,
+      );
+    }
+
+    final nombreTema = j['tema'] as String?;
+    if (nombreTema != null) {
+      tema = TemaPreferido.values.firstWhere(
+        (e) => e.name == nombreTema,
+        orElse: () => tema,
+      );
+    }
+  }
 }

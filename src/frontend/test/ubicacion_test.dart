@@ -4,6 +4,7 @@ import 'package:frontend/resources/domain/gestor_app.dart';
 import 'package:frontend/resources/location/servicio_ubicacion.dart';
 import 'package:frontend/resources/models/modelos.dart';
 import 'package:frontend/screens/ficha_screen.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 /// Proveedor falso: devuelve lo que le digamos, sin GPS ni diálogos.
 class _Falso implements ProveedorUbicacion {
@@ -21,6 +22,9 @@ Terremoto _quakeEn(double lat, double lon) {
 }
 
 void main() {
+  
+  TestWidgetsFlutterBinding.ensureInitialized();
+  SharedPreferences.setMockInitialValues({});
   group('distanciaEntreKm (haversine)', () {
     test('un punto consigo mismo está a 0 km', () {
       expect(distanciaEntreKm(10, 20, 10, 20), 0);

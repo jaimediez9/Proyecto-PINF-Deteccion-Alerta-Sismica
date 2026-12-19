@@ -11,6 +11,27 @@ class InfoPage extends StatelessWidget {
   Widget build(BuildContext context) => Scaffold(
         appBar: AppBar(title: const Text('Información')),
         body: ListView(padding: const EdgeInsets.all(16), children: [
+          Center(
+            child: Container(
+              width: 84,
+              height: 84,
+              padding: const EdgeInsets.all(8),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(16),
+              ),
+              child: Image.asset(
+                'assets/images/logo_armada.png',
+                fit: BoxFit.contain,
+                errorBuilder: (_, __, ___) => const Icon(
+                  Icons.image_not_supported,
+                  size: 40,
+                  color: navy,
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(height: 16),
           bloqueInfo(context, 'Real Observatorio de la Armada',
               'Institución científica de la Armada en San Fernando (Cádiz). Su Sección de Geofísica '
               'mantiene una red sísmica que registra la actividad del golfo de Cádiz, el Estrecho, '

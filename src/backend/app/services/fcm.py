@@ -79,7 +79,7 @@ def construir_mensaje(
                 "fechaHoraUTC": instante.isoformat(),
                 "latitud": str(terremoto.latitud),
                 "longitud": str(terremoto.longitud),
-                "profundidad": str(terremoto.profundidad),
+                "profundidad": "" if terremoto.profundidad is None else str(terremoto.profundidad),
                 "magnitud": str(terremoto.magnitud),
                 "tipoMagnitud": terremoto.tipoMagnitud or "",
                 "zona": terremoto.zona or "",

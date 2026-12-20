@@ -10,10 +10,10 @@ parser sirve para los dos.
 """
 
 from __future__ import annotations
-
+import logging
 from app.models.terremoto import Terremoto
 
-
+log = logging.getlogger(__name__)
 class ParserJSON:
     """Transforma el JSON del servicio del ROA en objetos ``Terremoto``."""
 
@@ -39,6 +39,14 @@ class ParserJSON:
 
         Lanza ``ValueError`` si el payload no trae la clave ``eventos``.
         """
-        if not isinstance(payload, dict) or "eventos" not in payload:
+        if not isinstance(payload, dict) or not isinstance(payload.get("eventos"), list):
             raise ValueError("El JSON del ROA no contiene la clave 'eventos'")
-        return [Terremoto.desde_evento(evento) for evento in payload["eventos"]]
+        terremotos = []
+        for posicion, evento in enumerate(payload["eventos"]):
+            try:
+                if not isinstance(evento, dict):
+                    raise ValueError("no es un objeto JSON")
+                terremotos.append(Terremoto.desde_evento(evento))
+            except ValueError as error:
+                log.warning("Evento %d del ROA descartado: %s", posicion, error)
+        return terremotos

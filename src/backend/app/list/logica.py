@@ -61,7 +61,9 @@ candado = threading.Lock()  # NUEVO: evita que el bucle automático y /actualiza
 desactualizado = False
 ultima_lectura = None
 stale_origen = False
-
+# RNF-09: último intento de leer el ROA (bucle automático o POST /actualizar).
+ultima_consulta = None
+candado_consulta = threading.Lock()
 
 # ---------------------------------------------------------------------------
 # 2. FUNCIONES
@@ -189,11 +191,30 @@ def descargar_datos() -> dict | None:
         print(f"No se pudo leer el origen: {error}")
         return None
 
+def segundos_para_proxima_consulta() -> float:
+    """Segundos que faltan para poder volver a consultar el ROA (RNF-09)."""
+    if ultima_consulta is None:
+        return 0.0
+    return max(0.0, INTERVALO_SEGUNDOS - (time.monotonic() - ultima_consulta))
+
+
+def _reservar_consulta() -> bool:
+    """Anota la consulta si ya ha pasado el intervalo; si no, devuelve False."""
+    global ultima_consulta
+    with candado_consulta:
+        if segundos_para_proxima_consulta() > 0:
+            return False
+        ultima_consulta = time.monotonic()
+        return True
 
 # Descarga los datos y revisa si están vistos, devuelve los no vistos/nuevos
 def actualizar() -> list[Terremoto]:
     """Lee el origen y devuelve las novedades, anotando si los datos están frescos."""
     global desactualizado, ultima_lectura, stale_origen
+
+    if not _reservar_consulta():
+        print("Consulta al ROA omitida: no ha pasado un minuto desde la anterior (RNF-09)")
+        return []
 
     datos = descargar_datos()
     # CAMBIO: si la descarga falla (None) no se procesa nada, la API sigue con lo
@@ -276,7 +297,7 @@ def vaciar_copia():
     se notifica nada falso. Api.py la llama al arrancar si VACIAR_COPIA_AL_ARRANCAR
     es True, pero se puede llamar cuando se quiera.
     """
-    global primera_carga_hecha, ultima_lectura, desactualizado, stale_origen
+    global primera_carga_hecha, ultima_lectura, desactualizado, stale_origen, ultima_consulta
     with candado:
         vistos.clear()
         eventos_crudos.clear()
@@ -288,6 +309,7 @@ def vaciar_copia():
         ultima_lectura = None
         desactualizado = False
         stale_origen = False
+        ultima_consulta = None
         guardar_copia()  # con eventos_crudos vacío escribe una lista vacía: []
 
 def bucle_automatico():

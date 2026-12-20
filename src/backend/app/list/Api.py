@@ -9,8 +9,9 @@ el motor de avisos y el envío a FCM sin depender del móvil.
 import threading
 from contextlib import asynccontextmanager
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
 import logica
+import math
 
 
 # NUEVO: al arrancar el servidor se carga la copia del disco y se lanza
@@ -66,6 +67,14 @@ def obtener_notificaciones():
 @app.post("/actualizar")
 def leer_ahora():
     # Lectura manual: lee el origen en este instante
+    espera = logica.segundos_para_proxima_consulta()
+    if espera > 0:
+        raise HTTPException(
+            status_code=429,
+            detail=f"El ROA solo admite una consulta por minuto (RNF-09). "
+                   f"Vuelve a intentarlo dentro de {math.ceil(espera)} s.",
+            headers={"Retry-After": str(math.ceil(espera))},
+        ) 
     nuevos = logica.actualizar()
     return {
         "nuevos_detectados": len(nuevos),

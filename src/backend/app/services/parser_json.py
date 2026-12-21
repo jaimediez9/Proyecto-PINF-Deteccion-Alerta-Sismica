@@ -13,7 +13,7 @@ from __future__ import annotations
 import logging
 from app.models.terremoto import Terremoto
 
-log = logging.getlogger(__name__)
+log = logging.getLogger(__name__)
 class ParserJSON:
     """Transforma el JSON del servicio del ROA en objetos ``Terremoto``."""
 

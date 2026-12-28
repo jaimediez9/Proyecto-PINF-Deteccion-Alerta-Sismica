@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 12 recorta el icono a un círculo de 2/3 del lienzo: el margen evita
+     que corte el borde del sello. -->
+<inset xmlns:android="http://schemas.android.com/apk/res/android"
+    android:drawable="@drawable/sello_roa"
+    android:inset="17%" />

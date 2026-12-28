@@ -2,6 +2,7 @@
 import 'package:flutter/material.dart';
 import 'package:frontend/resources/theme/app_theme.dart';
 import 'package:frontend/layout/common_widgets.dart';
+import 'package:frontend/layout/content_card.dart';
 import 'package:frontend/resources/legal_text.dart';
 import 'package:frontend/screens/info_screen.dart';
 import 'package:frontend/screens/consejos_screen.dart';
@@ -112,7 +113,16 @@ class MenuLateral extends StatelessWidget {
 
 class PrivacidadPage extends StatelessWidget {
  const PrivacidadPage({super.key});
- @override Widget build(BuildContext context) => Scaffold(appBar: AppBar(title: const Text('Política de privacidad')), body: ListView(padding: const EdgeInsets.all(16), children: [Text('Esta versión de demostración utiliza datos sísmicos simulados y no transmite información personal. La ubicación del dispositivo es opcional: solo se pide si tú la activas, se usa dentro del móvil para marcarte en el mapa y calcular distancias, no se guarda ni se envía. El cuestionario tampoco envía respuestas al ROA en esta versión.', style: TextStyle(fontSize: 14, height: 1.5, color: mutedOf(context))), const SizedBox(height: 12), const Text('En la versión final, la ubicación solo se enviará junto a una respuesta «¿Lo has sentido?» cuando el usuario lo autorice expresamente.') ]));
+ @override
+ Widget build(BuildContext context) => Scaffold(
+       appBar: AppBar(title: const Text('Política de privacidad')),
+       body: ListView(
+         padding: EdgeInsets.fromLTRB(16, 16, 16, 16 + huecoSistema(context)),
+         children: [
+           for (final (titulo, texto) in politicaPrivacidad) bloqueInfo(context, titulo, texto),
+         ],
+       ),
+     );
 }
 
 class AvisoLegalPage extends StatelessWidget {

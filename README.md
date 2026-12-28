@@ -103,9 +103,9 @@ flutter run
 La app consulta el ROA directamente por defecto; no hace falta servidor. Detalles
 de compilación, modos y pruebas en `src/frontend/README.md`.
 
-## Estado actual (2 de diciembre de 2026)
+## Estado actual (28 de diciembre de 2026)
 
-Lo que ya funciona y está probado en un móvil real:
+Lo que ya funciona:
 
 - **Avisos push** de punta a punta: cron de Cloudflare → FCM → móvil, con el
   portátil apagado y fuera del circuito.
@@ -119,6 +119,13 @@ Lo que ya funciona y está probado en un móvil real:
 **Ubicación del usuario** (RF-09, RF-13), opcional: te marca en el mapa y la ficha
   dice a qué distancia ha sido el terremoto. Se pide solo si la activas, es aproximada,
   vive solo en memoria y nunca se envía (RNF-13). *Pendiente de probar en móvil real.*
+
+**Sin HTTPS con el ROA:** su servicio solo ofrece HTTP y el Observatorio no dispone de
+medios para cambiarlo, así que la descarga de la lista y la consulta del emisor van sin
+cifrar. Son datos públicos y la app no envía datos personales en ellas, pero no se puede
+garantizar que nadie los altere por el camino. Los avisos sí viajan cifrados, por Firebase.
+Si algún día hay HTTPS, basta con cambiar la dirección en `fuente_roa_directa.dart` y en
+`src/emisor/src/index.js`, y quitar `usesCleartextTraffic` del manifiesto de Android.
 
 Pendiente: estaciones reales (RF-10), avisos por radio (parte del RF-17), iPhone y firma de
 publicación.

@@ -14,10 +14,12 @@ ROA ──(cron cada minuto)──► Worker de Cloudflare ──► FCM (topics
   aviso y firma el push con la clave de servicio de Firebase, que guarda como
   secreto. No depende de que haya un ordenador encendido.
 - La **app** no envía nada: solo se suscribe a `mg_mayor_1`, `mg_mayor_2` o
-  `mg_mayor_3` según el umbral de Ajustes, con el sufijo `_silencio` si el
+  `mg_mayor_3` según el umbral de Ajustes, con `_z_<zona>` si ha
+  elegido una zona y el sufijo `_silencio` si el
   usuario ha quitado el sonido. Al pulsar el aviso abre la ficha (RF-19).
 - El backend de Python (`notificador.py`) sirve para pruebas locales y solo avisa
-  a los topics con sonido: para probar con él, deja «Con sonido» activado.
+  a los topics con sonido y sin zona: para probar con él, deja «Con sonido» activado
+  y «Toda la zona del ROA».
 
 Estado del Worker, que es lo primero que hay que mirar si no llega nada. El
 Worker solo contesta con la contraseña de prueba y **lanzando un ciclo a mano**:
@@ -65,8 +67,8 @@ umbral en Ajustes o dispara a los tres niveles.
 
 ## 4. El backend y el Worker deben mandar la misma condición
 
-La app solo se suscribe a topics de magnitud. Si el emisor usa condiciones que
-exigen además un topic de zona (`'zona_i_j' in topics`), **ningún móvil las
+La app se suscribe a un único topic (ver la tabla del README del emisor). Si se
+usan condiciones que exigen además una celda (`'zona_i_j' in topics`), **ningún móvil las
 cumple y el aviso se pierde en silencio**: FCM responde 200 igualmente.
 
 ## Cómo comprobar la suscripción del móvil

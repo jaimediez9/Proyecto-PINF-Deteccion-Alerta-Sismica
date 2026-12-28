@@ -26,14 +26,22 @@ const DELTA_APRECIABLE = 0.2;
 // Margen de coma flotante: 1.7 - 1.5 da 0.19999999999999996, no 0.2.
 const EPSILON = 1e-9;
 
-// Dos variantes del mismo aviso. En Android el sonido lo decide el canal, no el
+// Variantes del mismo aviso. Cada móvil está suscrito a un solo topic, así que
+// recibe como mucho una.
+//
+// Sonido: en Android el sonido lo decide el canal, no el
 // móvil al recibir, así que quien elige "sin sonido" se suscribe a otro topic y
 // recibe un mensaje dirigido al canal silencioso (RF-18). Los canales los crea
 // la app en MainActivity.kt; los nombres tienen que coincidir.
 const VARIANTES = {
-  sonido: { sufijo: '', canal: 'avisos_sonido' },
-  silencio: { sufijo: '_silencio', canal: 'avisos_silencio' },
+  sonido: { sufijo: '', canal: 'avisos_sonido', porZona: false },
+  silencio: { sufijo: '_silencio', canal: 'avisos_silencio', porZona: false },
+  zona_sonido: { sufijo: '', canal: 'avisos_sonido', porZona: true },
+  zona_silencio: { sufijo: '_silencio', canal: 'avisos_silencio', porZona: true },
 };
+// Zona (RF-17): quien elige una región se suscribe a `mg_mayor_N_z_<zona>` en vez
+// de a `mg_mayor_N`. El topic une magnitud y zona porque FCM no sabe excluir a
+// los suscritos a otra cosa: con dos topics sueltos llegarían avisos de más.
 
 // No se avisa de eventos más viejos que esto: si el Worker estuvo caído, no
 // queremos que dispare una ráfaga de avisos atrasados. Se puede cambiar con la
@@ -151,7 +159,7 @@ async function revisar(env, enviar = true) {
       ok: true,
       seco: true,
       candidatos: candidatos.length,
-      enviaria: candidatos.filter(({ e }) => !esViejo(e) && condicionTopics(e.mag)).map(({ e }) => e.id),
+      enviaria: candidatos.filter(({ e }) => !esViejo(e) && condicionTopics(e.mag, 'sonido')).map(({ e }) => e.id),
       descartados: candidatos.filter(({ e }) => esViejo(e)).map(({ e }) => e.id),
     };
   }
@@ -160,14 +168,16 @@ async function revisar(env, enviar = true) {
     const fallidas = [];
     if (esViejo(e)) {
       descartados.push(e.id);
-    } else if (condicionTopics(e.mag)) {
-      for (const variante of variantes) {
+    } else {
+      // Sin condición no hay a quién avisar (M < 1 o evento sin zona).
+      const conDestino = variantes.filter((v) => condicionTopics(e.mag, v, zonaDe(e)));
+      for (const variante of conDestino) {
         const resultado = await enviarAviso(env, e, variante);
         if (resultado.ok) continue;
         fallidas.push(variante);
         errores.push({ id: e.id, variante, motivo: resultado.motivo });
       }
-      if (fallidas.length < variantes.length) enviados.push(e.id);
+      if (fallidas.length < conDestino.length) enviados.push(e.id);
     }
     // Lo que falló queda pendiente y se reintenta en la siguiente pasada, hasta
     // que salga o el evento supere MINUTOS_MAXIMOS. Solo se repite la variante
@@ -274,7 +284,7 @@ async function tokenAcceso(env) {
 
 async function enviarAviso(env, evento, variante) {
   const { canal } = VARIANTES[variante];
-  const condicion = condicionTopics(evento.mag, variante);
+  const condicion = condicionTopics(evento.mag, variante, zonaDe(evento));
 
   try {
     const token = await tokenAcceso(env);
@@ -345,12 +355,35 @@ function cuerpoAviso(evento) {
   return `M${evento.mag} en ${lugar} · ${dd}/${mm} ${hh}:${mi} UTC`;
 }
 
+/** Nombre de zona de un evento, con el mismo respaldo que usa la app. */
+function zonaDe(evento) {
+  return evento.zona ?? evento.region ?? '';
+}
+
+/**
+ * Convierte el nombre de zona del ROA en algo válido para un topic: letras a-z y
+ * cifras tal cual, y cualquier otro byte como `.hh`. Sin tabla de zonas: si el ROA
+ * estrena un nombre, funciona solo. Tiene que dar lo mismo que `codigoZona` en
+ * `suscripciones.dart`; las dos pruebas comparten ejemplos.
+ */
+function codigoZona(zona) {
+  return [...new TextEncoder().encode(zona.trim().toLowerCase())]
+    .map((b) => {
+      const c = String.fromCharCode(b);
+      return /[a-z0-9]/.test(c) ? c : `.${b.toString(16).padStart(2, '0')}`;
+    })
+    .join('');
+}
+
 /** Avisa a los niveles <= magnitud del evento. M2.9 -> mg_mayor_1 || mg_mayor_2. */
-function condicionTopics(mag, variante = 'sonido') {
-  const { sufijo } = VARIANTES[variante];
+function condicionTopics(mag, variante = 'sonido', zona = '') {
+  const { sufijo, porZona } = VARIANTES[variante];
+  const codigo = codigoZona(zona);
+  if (porZona && !codigo) return '';
+  const region = porZona ? `_z_${codigo}` : '';
   const tope = Math.min(NIVELES[NIVELES.length - 1], Math.floor(mag));
   return NIVELES.filter((n) => n <= tope)
-    .map((n) => `'mg_mayor_${n}${sufijo}' in topics`)
+    .map((n) => `'mg_mayor_${n}${region}${sufijo}' in topics`)
     .join(' || ');
 }
 
@@ -392,4 +425,4 @@ function b64urlBytes(bytes) {
   return btoa(binario).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 }
 
-export { revisar, condicionTopics, cuerpoAviso };
+export { revisar, condicionTopics, codigoZona, cuerpoAviso };

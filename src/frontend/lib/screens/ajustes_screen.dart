@@ -17,18 +17,21 @@ class AjustesPage extends StatelessWidget {
         listenable: gestor,
         builder: (context, _) {
           final c = gestor.config;
-          Widget grupo(String t, List<Widget> hijos) => Container(
+          Widget grupo(String t, List<Widget> hijos) => Card(
                 margin: const EdgeInsets.only(bottom: 14),
-                padding: const EdgeInsets.symmetric(vertical: 8),
-                decoration: BoxDecoration(color: cardOf(context), borderRadius: BorderRadius.circular(14)),
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                elevation: 0,
+                color: cardOf(context),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 8),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Padding(
                       padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
                       child: Text(t.toUpperCase(),
                           style: TextStyle(
                               fontSize: 12, fontWeight: FontWeight.w700, letterSpacing: .6, color: mutedOf(context)))),
                   ...hijos,
-                ]),
+                ])),
               );
           return Scaffold(
             appBar: AppBar(title: const Text('Ajustes')),
@@ -64,9 +67,33 @@ class AjustesPage extends StatelessWidget {
                             style: TextStyle(fontSize: 12, color: mutedOf(context))),
                       ),
                     ])),
-                const SizedBox(height: 8),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+                  child: DropdownButtonFormField<String>(
+                    initialValue: c.zonaAvisos,
+                    isExpanded: true,
+                    decoration: const InputDecoration(
+                        labelText: 'Avisar de terremotos en', border: OutlineInputBorder()),
+                    items: [
+                      const DropdownMenuItem<String>(
+                          value: null, child: Text('Toda la zona del ROA')),
+                      for (final z in gestor.zonasAvisos)
+                        DropdownMenuItem<String>(value: z, child: Text(z)),
+                    ],
+                    onChanged: c.avisos
+                        ? (v) => gestor.cambiar(() => c.zonaAvisos = v)
+                        : null,
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                  child: Text(
+                      'Solo llegan los terremotos que el ROA sitúe en esa zona con ese '
+                      'nombre exacto: «Portugal» no incluye «Sur de Portugal».',
+                      style: TextStyle(fontSize: 12, color: mutedOf(context))),
+                ),
               ]),
-              grupo('Zona', [
+              grupo('Zona de la lista', [
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
                   child: DropdownButtonFormField<String>(
@@ -90,8 +117,8 @@ class AjustesPage extends StatelessWidget {
                   padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
                   child: Text(
                       'Los nombres salen del propio ROA, no de una lista fija. '
-                      'Filtra lo que se ve en la lista; los avisos siguen llegando '
-                      'de cualquier zona.',
+                      'Filtra lo que se ve en la lista; la zona de los avisos '
+                      'se elige arriba.',
                       style: TextStyle(fontSize: 12, color: mutedOf(context))),
                 ),
               ]),

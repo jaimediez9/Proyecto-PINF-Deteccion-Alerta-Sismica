@@ -1,5 +1,5 @@
 // Avisos push con Firebase: pide permiso, obtiene el token del dispositivo y
-// mantiene la suscripción a los topics de magnitud (`mg_mayor_N`) según los
+// mantiene la suscripción a los topics (`mg_mayor_N`, con zona y silencio) según los
 // ajustes. La app no envía nada: el aviso lo publica el Worker de Cloudflare
 // (ver `src/emisor/README.md`).
 import 'package:firebase_core/firebase_core.dart';
@@ -16,13 +16,11 @@ import 'package:frontend/resources/notifications/suscripciones.dart';
 class ServicioAvisos {
   bool _listo = false;
   String? _token;
-  final Set<String> _suscritos = <String>{};
 
-  /// Topics de los que falta confirmar la baja. La suscripción vive en Firebase
-  /// y sobrevive al cierre de la app; al arrancar no sabemos cuáles quedaron, así
-  /// que se limpian todos los que no toquen. Sin esto, quien actualizase la app
-  /// con el sonido apagado recibiría el aviso por los dos topics.
-  final Set<String> _porLimpiar = {...todosLosTopics};
+  final SincronizadorTopics _topics = SincronizadorTopics(
+    alta: (t) => FirebaseMessaging.instance.subscribeToTopic(t),
+    baja: (t) => FirebaseMessaging.instance.unsubscribeFromTopic(t),
+  );
 
   /// Qué hacer cuando el usuario pulsa un aviso (RF-19). Recibe el `data` del
   /// mensaje. Hay que asignarlo antes de [iniciar].
@@ -33,7 +31,7 @@ class ServicioAvisos {
 
   bool get activo => _listo;
   String? get token => _token;
-  Set<String> get suscritos => Set.unmodifiable(_suscritos);
+  Set<String> get suscritos => Set.unmodifiable(_topics.suscritos);
 
   /// Firebase solo está configurado en las plataformas móviles.
   bool get _soportado =>
@@ -80,7 +78,7 @@ class ServicioAvisos {
   ///
   /// Cada toque de un ajuste llama aquí, y el slider de magnitud dispara
   /// decenas de avisos mientras se arrastra. Sin cola, esas llamadas corren a
-  /// la vez: dos de ellas leen el mismo `_suscritos` viejo, se dan de alta y de
+  /// la vez: dos de ellas leen el mismo estado viejo, se dan de alta y de
   /// baja de los mismos topics en orden distinto según cuál termine antes, y el
   /// dispositivo acaba suscrito a lo que no toca. De ahí que a veces fuera bien
   /// y a veces no.
@@ -104,28 +102,8 @@ class ServicioAvisos {
   Future<void> _sincronizar(ConfigUsuario config) async {
     if (!_listo) return;
 
-    final deseados = topicsPara(config);
-    final messaging = FirebaseMessaging.instance;
+    await _topics.sincronizar(topicsPara(config));
 
-    for (final topic in deseados.difference(_suscritos)) {
-      try {
-        await messaging.subscribeToTopic(topic);
-        _suscritos.add(topic);
-      } catch (error) {
-        debugPrint('No se pudo suscribir a $topic: $error');
-      }
-    }
-
-    for (final topic in {..._suscritos, ..._porLimpiar}.difference(deseados)) {
-      try {
-        await messaging.unsubscribeFromTopic(topic);
-        _suscritos.remove(topic);
-        _porLimpiar.remove(topic);
-      } catch (error) {
-        debugPrint('No se pudo dar de baja de $topic: $error');
-      }
-    }
-
-    estado = _suscritos.isEmpty ? 'sin avisos' : _suscritos.join(', ');
+    estado = suscritos.isEmpty ? 'sin avisos' : suscritos.join(', ');
   }
 }

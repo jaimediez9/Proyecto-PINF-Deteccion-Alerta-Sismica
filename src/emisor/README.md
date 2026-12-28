@@ -68,22 +68,34 @@ mg_mayor_3   M ≥ 3
 ```
 
 Un terremoto de M2.9 publica a `'mg_mayor_1' in topics || 'mg_mayor_2' in topics`.
-Cada aviso sale **dos veces**: con sonido a `mg_mayor_N` (canal `avisos_sonido`) y
-en silencio a `mg_mayor_N_silencio` (canal `avisos_silencio`). Desde Android 8 el
+Cada aviso se publica en **cuatro variantes**, y cada móvil está suscrito a un solo
+topic, así que recibe como mucho una:
+
+| Usuario | Con sonido (`avisos_sonido`) | En silencio (`avisos_silencio`) |
+|---|---|---|
+| Toda la zona del ROA | `mg_mayor_N` | `mg_mayor_N_silencio` |
+| Una zona (RF-17) | `mg_mayor_N_z_<zona>` | `mg_mayor_N_z_<zona>_silencio` |
+
+`<zona>` es el nombre que da el ROA (`zona`, o `region` si falta) en minúsculas, con
+todo lo que no sea a-z o cifra como `.hh`: «Golfo de Cádiz» →
+`golfo.20de.20c.c3.a1diz`. Lo calculan `codigoZona` aquí y en `suscripciones.dart`;
+**si divergen, los avisos se pierden sin error**, y por eso las dos pruebas comparten
+ejemplos. La zona se compara por nombre exacto.
+
+Desde Android 8 el
 sonido lo decide el canal, así que es la única forma de respetar el ajuste (RF-18)
 con la app cerrada. Los canales los crea `MainActivity.kt`; cada móvil se suscribe
 a uno solo de los dos topics.
 
 > **Orden de despliegue:** primero el Worker y después el APK. Con el Worker
-> antiguo, quien elija «sin sonido» no recibiría ningún aviso.
+> antiguo, quien elija «sin sonido» o una zona no recibiría ningún aviso.
 
 La app se suscribe en `lib/resources/notifications/` al topic que corresponde al
 umbral elegido en Ajustes y se da de baja de los que sobran; el usuario puede
 apagar los avisos o ponerlos en silencio (RF-18).
 
-> La zona de los avisos (RF-17) **no** está implementada: haría falta la rejilla
-> de celdas y la posición del usuario. Está anotado como pendiente en el README
-> principal.
+> Del RF-17 falta el **radio alrededor del usuario**: exige la rejilla de celdas y
+> usar su posición.
 
 ## 5. Piezas del Worker
 
@@ -186,7 +198,7 @@ node simula_cuota.mjs    # un día de cron y cuenta las escrituras en KV
 ```
 
 `prueba_local.mjs` simula el ROA, el token de Google y FCM (no toca Firebase) y
-cubre 29 comprobaciones, incluidas las del formato antiguo del estado. Genera
+cubre 35 comprobaciones, incluidas las del formato antiguo del estado. Genera
 una clave RSA desechable en memoria si no encuentra `CLAVE_PRUEBA_PEM`, así que
 no hay que preparar nada.
 `simula_cuota.mjs` recorre 1.440 pasadas con todo normal, con el ROA caído y con Firebase caído, y

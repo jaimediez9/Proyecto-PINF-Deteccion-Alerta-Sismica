@@ -6,7 +6,7 @@
 
 import { readFileSync } from 'node:fs';
 import { generateKeyPairSync } from 'node:crypto';
-import { revisar, condicionTopics, cuerpoAviso } from './src/index.js';
+import { revisar, condicionTopics, codigoZona, cuerpoAviso } from './src/index.js';
 
 // Firma de mentira: si hay una clave en CLAVE_PRUEBA_PEM (o en /tmp) se usa;
 // si no, se genera una desechable en memoria. Así la prueba no depende de tener
@@ -57,6 +57,7 @@ let eventosRoa = [
 // van aparte para comprobar que siempre salen emparejados.
 const enviados = [];
 const silenciosos = [];
+const porZona = [];
 let fallaFcm = () => false;
 globalThis.fetch = async (url, opciones = {}) => {
   const u = String(url);
@@ -71,7 +72,8 @@ globalThis.fetch = async (url, opciones = {}) => {
     const mensaje = JSON.parse(opciones.body);
     const silencioso = mensaje.message.android.notification.channel_id === 'avisos_silencio';
     if (fallaFcm(silencioso)) return new Response('no disponible', { status: 503 });
-    (silencioso ? silenciosos : enviados).push(mensaje);
+    if (mensaje.message.condition.includes('_z_')) porZona.push(mensaje);
+    else (silencioso ? silenciosos : enviados).push(mensaje);
     return Response.json({ name: 'projects/sismo-roa/messages/1' });
   }
   throw new Error(`fetch inesperado: ${u}`);
@@ -184,7 +186,7 @@ let sonoros = enviados.length;
 let mudos = silenciosos.length;
 fallaFcm = () => true;
 r = await revisar(env);
-comprobar('con Firebase caído no da por enviado', r.enviados.length === 0 && r.errores.length === 2);
+comprobar('con Firebase caído no da por enviado', r.enviados.length === 0 && r.errores.length === 4);
 fallaFcm = (silencioso) => silencioso; // ahora solo falla la variante silenciosa
 r = await revisar(env);
 comprobar('reintenta en la siguiente pasada', enviados.length === sonoros + 1);
@@ -206,5 +208,42 @@ r = await revisar(env);
 comprobar('M0.6 no es un error', r.errores.length === 0 && r.enviados.length === 0);
 r = await revisar(env);
 comprobar('M0.6 no se reintenta', r.candidatos === 0);
+
+// 17. Avisos por zona (RF-17).
+const ZONAS = { 'Golfo de Cádiz': 'golfo.20de.20c.c3.a1diz', 'Atarfe (Granada)': 'atarfe.20.28granada.29', " D'Or_x ": 'd.27or.5fx' };
+comprobar('código de zona (mismos ejemplos que la app)',
+  Object.entries(ZONAS).every(([n, c]) => codigoZona(n) === c));
+eventosRoa = [...eventosRoa, { ...nuevo('roa2026g', 2.4), zona: 'Golfo de Cádiz' }];
+let previos = porZona.length;
+r = await revisar(env);
+const deZona = porZona.slice(previos).map((m) => m.message.condition);
+comprobar('publica a su zona, con sonido y en silencio', deZona.length === 2 &&
+  deZona[0] === "'mg_mayor_1_z_golfo.20de.20c.c3.a1diz' in topics || 'mg_mayor_2_z_golfo.20de.20c.c3.a1diz' in topics" &&
+  deZona[1].includes("'mg_mayor_2_z_golfo.20de.20c.c3.a1diz_silencio'"));
+
+// 18. La prueba final del pliego: dos terremotos, y un móvil que pide M >= 2 en
+// el Golfo de Cádiz. Se evalúa la condición como lo haría FCM.
+const llegaA = (topic, mensajes) => mensajes
+  .filter((m) => m.message.condition.split(' || ').includes(`'${topic}' in topics`))
+  .map((m) => m.message.data.id);
+const marca = [enviados.length, silenciosos.length, porZona.length];
+eventosRoa = [...eventosRoa,
+  { ...nuevo('cumple', 2.6), zona: 'Golfo de Cádiz' },
+  { ...nuevo('otra_zona', 3.5), zona: 'Mar de Alborán' },
+  { ...nuevo('poca_magnitud', 1.9), zona: 'Golfo de Cádiz' }];
+r = await revisar(env);
+const todos = [...enviados.slice(marca[0]), ...silenciosos.slice(marca[1]), ...porZona.slice(marca[2])];
+comprobar('zona + magnitud: solo llega el que cumple',
+  llegaA('mg_mayor_2_z_golfo.20de.20c.c3.a1diz', todos).join() === 'cumple');
+comprobar('sin zona elegida llegan de cualquier sitio',
+  llegaA('mg_mayor_2', todos).join() === 'cumple,otra_zona');
+
+// 19. Evento sin zona: sale el general y no queda nada pendiente.
+eventosRoa = [...eventosRoa, { ...nuevo('sin_zona', 2.0), zona: null, region: null }];
+previos = porZona.length;
+r = await revisar(env);
+comprobar('sin zona solo sale el aviso general', r.enviados.includes('sin_zona') && porZona.length === previos);
+r = await revisar(env);
+comprobar('sin zona no se reintenta', r.candidatos === 0);
 
 console.log(`\nAvisos emitidos en total: ${enviados.length}`);

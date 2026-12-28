@@ -120,7 +120,7 @@ Lo que ya funciona y está probado en un móvil real:
   dice a qué distancia ha sido el terremoto. Se pide solo si la activas, es aproximada,
   vive solo en memoria y nunca se envía (RNF-13). *Pendiente de probar en móvil real.*
 
-Pendiente: estaciones reales (RF-10), avisos por zona (RF-17), iPhone y firma de
+Pendiente: estaciones reales (RF-10), avisos por radio (parte del RF-17), iPhone y firma de
 publicación.
 
 El detalle de los últimos cambios, con el porqué de cada uno, está en
@@ -170,8 +170,8 @@ Notas que costaron tiempo:
   KV). No depende de que ningún ordenador esté encendido. La clave de servicio de Firebase
   vive como **secreto del Worker**, nunca en el repositorio ni en el APK (**RNF-16**).
   Reglas, despliegue, cupos y diagnóstico: `src/emisor/README.md`.
-- **Avisos por zona (RF-17): sigue pendiente.** Requiere la rejilla de celdas y la posición
-  del usuario; es una decisión de equipo. Hoy la zona filtra la lista, no los avisos. Las
+- **Avisos por zona (RF-17):** en Ajustes se elige toda la zona del ROA o una zona por
+  su nombre, y solo llegan los de esa zona. **Falta el radio** alrededor del usuario; las
   alternativas están en `docs/propuesta_notificaciones_topics.md`.
 
 ## Documentación del código

@@ -102,23 +102,16 @@ extension PeriodoTexto on Periodo {
   int get dias => const [1, 7, 30][index];
 }
 
-/// Tipo de zona pedido en el pliego (RF-17/RF-18).
-///
-/// Hoy solo se usa [TipoZona.toda]: filtrar los **avisos** por zona exige la
-/// rejilla de celdas y la ubicación del usuario, que aún no están. El filtro de
-/// la lista no usa esto, porque trabaja con los nombres reales del ROA.
-enum TipoZona { toda, region, radio }
 enum TemaPreferido { sistema, claro, oscuro }
 
 class ConfigUsuario {
   bool avisos = true, sonido = true, horaUTC = false, ubicacion = false;
   double magAvisos = 3.0;
 
-  /// Radio en km alrededor del usuario (RF-17). Pendiente de la ubicación.
-  double radioKm = 200;
-
-  /// Pendiente (RF-17). Ver [TipoZona].
-  TipoZona tipoZona = TipoZona.toda;
+  /// Zona de los avisos (RF-17), con el nombre que le da el ROA; `null` es toda
+  /// la zona del ROA. Es independiente del filtro de la lista. El radio alrededor
+  /// del usuario, que también pide el pliego, no está hecho.
+  String? zonaAvisos;
 
   bool millas = false;
   TemaPreferido tema = TemaPreferido.sistema;
@@ -129,8 +122,7 @@ class ConfigUsuario {
         'horaUTC': horaUTC,
         'ubicacion': ubicacion,
         'magAvisos': magAvisos,
-        'radioKm': radioKm,
-        'tipoZona': tipoZona.name,
+        'zonaAvisos': zonaAvisos,
         'millas': millas,
         'tema': tema.name,
       };
@@ -141,16 +133,8 @@ class ConfigUsuario {
     horaUTC = j['horaUTC'] as bool? ?? horaUTC;
     ubicacion = j['ubicacion'] as bool? ?? ubicacion;
     magAvisos = (j['magAvisos'] as num?)?.toDouble() ?? magAvisos;
-    radioKm = (j['radioKm'] as num?)?.toDouble() ?? radioKm;
+    zonaAvisos = j['zonaAvisos'] as String?;
     millas = j['millas'] as bool? ?? millas;
-
-    final nombreZona = j['tipoZona'] as String?;
-    if (nombreZona != null) {
-      tipoZona = TipoZona.values.firstWhere(
-        (e) => e.name == nombreZona,
-        orElse: () => tipoZona,
-      );
-    }
 
     final nombreTema = j['tema'] as String?;
     if (nombreTema != null) {

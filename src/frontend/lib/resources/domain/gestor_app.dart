@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:frontend/resources/models/modelos.dart';
 import 'package:frontend/resources/data/servicio_web_roa.dart';
 import 'package:frontend/resources/notifications/servicio_avisos.dart';
+import 'package:frontend/resources/notifications/suscripciones.dart';
 import 'package:frontend/resources/location/servicio_ubicacion.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter/widgets.dart';
@@ -46,6 +47,28 @@ class GestorApp extends ChangeNotifier {
 
   List<String> get zonas =>
       (_cache.map((q) => q.zona).toSet().toList()..sort());
+
+  /// Zonas entre las que se puede elegir para los avisos (RF-17): las habituales,
+  /// las que hayan aparecido alguna vez y la elegida, aunque hoy no tengan datos.
+  List<String> get zonasAvisos => {
+        ...zonasHabituales,
+        ..._zonasVistas,
+        ?config.zonaAvisos,
+      }.toList()
+        ..sort();
+  final Set<String> _zonasVistas = {};
+
+  Future<void> _recordarZonas() async {
+    final nuevas = _cache
+        .map((q) => q.zona.trim())
+        .where((z) => z.isNotEmpty && z != 'Zona desconocida')
+        .toSet()
+        .difference(_zonasVistas);
+    if (nuevas.isEmpty) return;
+    _zonasVistas.addAll(nuevas);
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setStringList(_claveZonas, _zonasVistas.toList());
+  }
 
   List<Terremoto> get filtrados => filtradosCon(periodo);
 
@@ -109,6 +132,7 @@ class GestorApp extends ChangeNotifier {
       _servicio.sinServidor = sinServidor;
 
       _cache = await _servicio.obtenerLista(forzar: forzar);
+      await _recordarZonas();
       estaciones = await _servicio.obtenerEstaciones();
 
       // RD-06: solo actualizamos la hora si los datos vienen frescos del origen.
@@ -147,6 +171,7 @@ class GestorApp extends ChangeNotifier {
   static const _claveSinServidor = 'sinServidor';
   static const _claveConfig = 'configUsuario';
   static const _claveUltimaDescarga = 'ultimaDescargaOk';
+  static const _claveZonas = 'zonasVistas';
   static const _claveLegal = 'legalAceptado';
 
   /// Recuerda que se aceptó el aviso legal: solo sale la primera vez (RS-02) y
@@ -173,6 +198,7 @@ class GestorApp extends ChangeNotifier {
     sinServidor = prefs.getBool(_claveSinServidor) ??
         !ServicioWebROA.hayServidorFijado; // con API_BASE se arranca en modo servidor
       
+    _zonasVistas.addAll(prefs.getStringList(_claveZonas) ?? const []);
     legalAceptado = prefs.getBool(_claveLegal) ?? false;
 
     final configJson = prefs.getString(_claveConfig);

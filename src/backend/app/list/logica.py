@@ -89,7 +89,7 @@ def _merece_reaviso(anterior: Terremoto, nuevo: Terremoto) -> bool:
       anterior), no hay reaviso.
     - Si la diferencia de magnitud es menor que `DELTA_APRECIABLE`, tampoco.
     """
-    if abs(nuevo.magnitud - anterior.magnitud) < DELTA_APRECIABLE:
+    if abs(nuevo.magnitud - anterior.magnitud) < DELTA_APRECIABLE - 1e-9:  # margen: 1.7 - 1.5 < 0.2
         return False
     if nuevo.ultimaModificacion is None or anterior.ultimaModificacion is None:
         return True

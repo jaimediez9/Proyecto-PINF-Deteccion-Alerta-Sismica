@@ -17,18 +17,21 @@ class AjustesPage extends StatelessWidget {
         listenable: gestor,
         builder: (context, _) {
           final c = gestor.config;
-          Widget grupo(String t, List<Widget> hijos) => Container(
+          Widget grupo(String t, List<Widget> hijos) => Card(
                 margin: const EdgeInsets.only(bottom: 14),
-                padding: const EdgeInsets.symmetric(vertical: 8),
-                decoration: BoxDecoration(color: cardOf(context), borderRadius: BorderRadius.circular(14)),
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                elevation: 0,
+                color: cardOf(context),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 8),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Padding(
                       padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
                       child: Text(t.toUpperCase(),
                           style: TextStyle(
                               fontSize: 12, fontWeight: FontWeight.w700, letterSpacing: .6, color: mutedOf(context)))),
                   ...hijos,
-                ]),
+                ])),
               );
           return Scaffold(
             appBar: AppBar(title: const Text('Ajustes')),
@@ -36,9 +39,15 @@ class AjustesPage extends StatelessWidget {
               grupo('Avisos', [
                 SwitchListTile(
                     title: const Text('Recibir avisos'),
-                    subtitle: Text(gestor.avisos.activo
-                        ? 'Suscrito: ${gestor.avisos.suscritos.isEmpty ? "ninguno" : gestor.avisos.suscritos.join(", ")}'
-                        : gestor.avisos.estado),
+                    subtitle: Text(gestor.avisos.aplicando
+                        ? 'Aplicando el cambio…'
+                        : gestor.avisos.activo
+                        ? !c.avisos
+                            ? 'Desactivados'
+                            : gestor.avisos.suscritos.isEmpty
+                                ? 'Sin aplicar. Comprueba la conexión.'
+                                : 'Activados'
+                        : 'No disponibles ahora mismo'),
                     value: c.avisos,
                     onChanged: (v) => gestor.cambiar(() => c.avisos = v)),
                 SwitchListTile(
@@ -64,9 +73,33 @@ class AjustesPage extends StatelessWidget {
                             style: TextStyle(fontSize: 12, color: mutedOf(context))),
                       ),
                     ])),
-                const SizedBox(height: 8),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+                  child: DropdownButtonFormField<String>(
+                    initialValue: c.zonaAvisos,
+                    isExpanded: true,
+                    decoration: const InputDecoration(
+                        labelText: 'Avisar de terremotos en', border: OutlineInputBorder()),
+                    items: [
+                      const DropdownMenuItem<String>(
+                          value: null, child: Text('Toda la zona del ROA')),
+                      for (final z in gestor.zonasAvisos)
+                        DropdownMenuItem<String>(value: z, child: Text(z)),
+                    ],
+                    onChanged: c.avisos
+                        ? (v) => gestor.cambiar(() => c.zonaAvisos = v)
+                        : null,
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                  child: Text(
+                      'Solo llegan los terremotos que el ROA sitúe en esa zona con ese '
+                      'nombre exacto: «Portugal» no incluye «Sur de Portugal».',
+                      style: TextStyle(fontSize: 12, color: mutedOf(context))),
+                ),
               ]),
-              grupo('Zona', [
+              grupo('Zona de la lista', [
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
                   child: DropdownButtonFormField<String>(
@@ -90,8 +123,8 @@ class AjustesPage extends StatelessWidget {
                   padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
                   child: Text(
                       'Los nombres salen del propio ROA, no de una lista fija. '
-                      'Filtra lo que se ve en la lista; los avisos siguen llegando '
-                      'de cualquier zona.',
+                      'Filtra lo que se ve en la lista; la zona de los avisos '
+                      'se elige arriba.',
                       style: TextStyle(fontSize: 12, color: mutedOf(context))),
                 ),
               ]),
@@ -159,7 +192,7 @@ class AjustesPage extends StatelessWidget {
                       Navigator.push(context, MaterialPageRoute(builder: (_) => const InfoPage())),
                 ),
               ]),
-              grupo('Servidor', [
+              if (modoPruebas) grupo('Servidor', [
                 SwitchListTile(
                     title: const Text('Datos directos del ROA'),
                     subtitle: const Text('Sin backend: la app consulta el ROA y guarda '
@@ -168,7 +201,7 @@ class AjustesPage extends StatelessWidget {
                     onChanged: (v) => gestor.cambiarModoServidor(v)),
                 if (!gestor.sinServidor) const _CampoServidor(),
               ]),
-              grupo('Demostración', [
+              if (modoPruebas) grupo('Demostración', [
                 SwitchListTile(
                     title: const Text('Simular servicio sin conexión'),
                     subtitle: const Text('Desliza la lista para ver el aviso de datos desactualizados'),

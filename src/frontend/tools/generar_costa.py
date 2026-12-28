@@ -24,7 +24,7 @@ ORIGEN = "/tmp/ne10_admin1.geojson"
 DESTINO = ("/home/jd/Projects/Proyecto-PINF-Deteccion-Alerta-Sismica/src/frontend/"
            "lib/resources/data/costa.dart")
 
-LON_MIN, LON_MAX = -11.0, 6.0
+LON_MIN, LON_MAX = -16.0, 6.0
 LAT_MIN, LAT_MAX = 28.0, 45.0
 TOLERANCIA = 0.004     # grados (~450 m): LA MISMA que en generar_fronteras.py
 PAISES = ("ESP", "PRT", "MAR", "FRA", "DZA")

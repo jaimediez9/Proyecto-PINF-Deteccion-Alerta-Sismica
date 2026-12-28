@@ -22,10 +22,12 @@ import 'package:frontend/resources/theme/app_theme.dart';
 // nada al mover el mapa.
 //
 // La proyección es equirectangular corregida por el coseno de la latitud media:
-// con 17° de lado el error frente a una proyección conforme es despreciable y
+// con 22° de lado el error frente a una proyección conforme es despreciable y
 // el código se queda en una multiplicación.
 
-const double mapaLonMin = -11, mapaLonMax = 6;
+// Hasta 16° O: los terremotos del Cabo de San Vicente ocurren mar adentro, a
+// menudo más allá de los 11° O, y con la ventana anterior no se dibujaban.
+const double mapaLonMin = -16, mapaLonMax = 6;
 const double mapaLatMin = 28, mapaLatMax = 45;
 
 const double _pxPorGrado = 60;

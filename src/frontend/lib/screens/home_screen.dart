@@ -36,13 +36,30 @@ class _HomePageState extends State<HomePage> {
           actions: [
             FilledButton(
                 onPressed: () {
-                  gestor.legalAceptado = true;
+                  gestor.aceptarLegal();
                   Navigator.pop(context);
                 },
                 child: const Text('Entendido y acepto')),
           ],
         ),
       );
+
+  /// Deslizar la lista: actualiza y dice cómo ha ido (CU-03).
+  Future<void> _refrescar() async {
+    final nuevos = await gestor.actualizarContando();
+    if (!mounted || nuevos == null) return; // sin conexión ya sale la franja amarilla
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(
+        behavior: SnackBarBehavior.floating,
+        margin: EdgeInsets.fromLTRB(16, 0, 16, 96 + huecoSistema(context)),
+        content: Text(switch (nuevos) {
+          0 => 'Lista actualizada. No hay terremotos nuevos.',
+          1 => 'Lista actualizada: 1 terremoto nuevo.',
+          _ => 'Lista actualizada: $nuevos terremotos nuevos.',
+        }),
+      ));
+  }
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
@@ -59,7 +76,7 @@ class _HomePageState extends State<HomePage> {
                 padding: const EdgeInsets.fromLTRB(16, 14, 16, 8),
                 child: Row(children: [
                   Expanded(
-                      child: Text('${lista.length} seísmos · ${gestor.periodo.largo}',
+                      child: Text('${lista.length} ${lista.length == 1 ? 'seísmo' : 'seísmos'} · ${gestor.periodo.largo}',
                           style: TextStyle(
                               fontSize: 13, fontWeight: FontWeight.w600, color: mutedOf(context)))),
                   Icon(Icons.circle,
@@ -77,7 +94,7 @@ class _HomePageState extends State<HomePage> {
               Expanded(
                 child: Stack(children: [
                   RefreshIndicator(
-                    onRefresh: () => gestor.actualizar(forzar: true), // RF-05: deslizar hacia abajo
+                    onRefresh: _refrescar, // RF-05: deslizar hacia abajo
                     child: lista.isEmpty
                         ? ListView(children: [
                             Padding(

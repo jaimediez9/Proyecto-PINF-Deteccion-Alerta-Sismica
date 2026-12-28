@@ -30,7 +30,7 @@ TIERRA = "/tmp/ne10_land.geojson"  # el mismo que usa tools/generar_costa.py
 DESTINO = ("/home/jd/Projects/Proyecto-PINF-Deteccion-Alerta-Sismica/src/frontend/"
            "lib/resources/data/fronteras.dart")
 
-LON_MIN, LON_MAX = -11.0, 6.0
+LON_MIN, LON_MAX = -16.0, 6.0
 LAT_MIN, LAT_MAX = 28.0, 45.0
 TOLERANCIA = 0.004   # la MISMA que la costa: si no, no coinciden
 RETIRADA_COSTA = 0.0015  # ~170 m: solo para que el borde no repinte la costa

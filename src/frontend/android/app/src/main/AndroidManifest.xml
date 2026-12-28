@@ -35,6 +35,10 @@
         <meta-data
             android:name="flutterEmbedding"
             android:value="2" />
+        <!-- Canal de los avisos que no indican ninguno (se crea en MainActivity). -->
+        <meta-data
+            android:name="com.google.firebase.messaging.default_notification_channel_id"
+            android:value="avisos_sonido" />
         <!-- Icono que usa FCM cuando llega un aviso con la app cerrada. -->
         <meta-data
             android:name="com.google.firebase.messaging.default_notification_icon"

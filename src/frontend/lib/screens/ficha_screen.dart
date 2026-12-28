@@ -146,7 +146,7 @@ class FichaPage extends StatelessWidget {
             child: SizedBox(
               height: 52,
               child: FilledButton.icon(
-                style: FilledButton.styleFrom(backgroundColor: azul, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14))),
+                style: FilledButton.styleFrom(backgroundColor: azul, foregroundColor: Colors.white, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14))),
                 onPressed: () => Navigator.push(
                     context, MaterialPageRoute(builder: (_) => CuestionarioPage(q))),
                 icon: const Icon(Icons.vibration, size: 18),

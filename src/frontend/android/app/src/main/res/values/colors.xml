@@ -2,4 +2,6 @@
 <resources>
     <!-- Color de acento que Android pinta en el icono del aviso. -->
     <color name="notification_accent">#1D4ED8</color>
+    <!-- Azul marino institucional: el mismo `navy` de app_theme.dart. -->
+    <color name="azul_marino">#0B2545</color>
 </resources>

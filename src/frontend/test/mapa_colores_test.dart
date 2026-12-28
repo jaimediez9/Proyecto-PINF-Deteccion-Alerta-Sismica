@@ -24,6 +24,13 @@ void main() {
     expect(paletaAntiguedad(100).borde, const Color(0xFF5B21B6));
   });
 
+  test('los terremotos del Cabo de San Vicente entran en el mapa', () {
+    for (final (lat, lon) in [(36.9, -9.4), (36.3, -11.5), (35.9, -13.0)]) {
+      expect(estaEnMapa(lat, lon), isTrue, reason: '$lat, $lon');
+      expect((Offset.zero & escenaMapa).contains(proyectar(lat, lon)), isTrue);
+    }
+  });
+
   test('la ficha no centra la cámara en el mar', () {
     const lienzo = Size(328, 200);
     const zoom = 200 / (1.6 * 60);
@@ -33,7 +40,7 @@ void main() {
 
     // Fuera de la ventana: la cámara se pega al borde más cercano, pero deja
     // que todo el encuadre caiga dentro de la escena (si no, se veía mar).
-    final fuera = focoAjustado(proyectar(36.3, -11.5), lienzo, zoom);
+    final fuera = focoAjustado(proyectar(36.3, -16.5), lienzo, zoom);
     expect(fuera.dx, closeTo(lienzo.width / (2 * zoom), 1e-9));
 
     final atlantico = focoAjustado(proyectar(30, -40), lienzo, zoom);

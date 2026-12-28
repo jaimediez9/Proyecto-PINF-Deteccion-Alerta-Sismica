@@ -102,14 +102,18 @@ def compute_topics(
 
 def build_conditions(
     magnitude: float,
-    lat: float,
-    lon: float,
+    lat: float | None = None,
+    lon: float | None = None,
     *,
     levels: Sequence[int] = MAGNITUDE_LEVELS,
     paso: float = PASO_GRADOS,
     max_topics: int = FCM_MAX_TOPICS_PER_CONDITION,
 ) -> list[str]:
-    """Condiciones FCM que avisan de un seísmo a su magnitud Y en su zona.
+    """Condiciones FCM que avisan de un seísmo por su magnitud y, si se pide, su zona.
+
+    Sin coordenadas solo se mira la magnitud, que es lo que usa el envío: la app no
+    se suscribe a los topics de celda y exigirlos dejaría el aviso sin destinatarios.
+    Con `lat` y `lon` se añade la celda de la rejilla:
 
     FCM no permite combinar topics con un AND directo al publicar, pero sí
     evaluar una *condición* booleana. Se usan dos familias de topics simples
@@ -130,14 +134,17 @@ def build_conditions(
     if not niveles:
         return []
 
-    zona_cond = f"'{zona_topic(lat, lon, paso)}' in topics"
+    con_zona = lat is not None and lon is not None
 
     # Se reserva un hueco de la condición para el topic de zona.
-    por_tanda = max(1, max_topics - 1)
+    por_tanda = max(1, max_topics - 1) if con_zona else max_topics
     condiciones: list[str] = []
     for i in range(0, len(niveles), por_tanda):
         tanda = niveles[i:i + por_tanda]
         terminos = " || ".join(f"'mg_mayor_{level}' in topics" for level in tanda)
-        magnitud_cond = terminos if len(tanda) == 1 else f"({terminos})"
-        condiciones.append(f"{magnitud_cond} && {zona_cond}")
+        if con_zona:
+            magnitud_cond = terminos if len(tanda) == 1 else f"({terminos})"
+            condiciones.append(f"{magnitud_cond} && '{zona_topic(lat, lon, paso)}' in topics")
+        else:
+            condiciones.append(terminos)
     return condiciones

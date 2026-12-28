@@ -7,6 +7,7 @@ import 'package:frontend/resources/models/modelos.dart';
 import 'package:frontend/screens/home_screen.dart';
 import 'package:frontend/screens/map_screen.dart';
 import 'package:frontend/screens/ficha_screen.dart';
+import 'package:frontend/resources/navigation.dart';
 import 'package:frontend/resources/theme/app_theme.dart';
 
 class App extends StatelessWidget {
@@ -37,6 +38,7 @@ class App extends StatelessWidget {
         listenable: gestor,
         builder: (_, __) => MaterialApp(
           title: 'SISMO',
+          navigatorKey: navegadorRaiz,
           debugShowCheckedModeBanner: false,
           themeMode: switch (gestor.config.tema) {
             TemaPreferido.claro => ThemeMode.light,

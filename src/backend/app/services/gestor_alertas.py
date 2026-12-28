@@ -197,7 +197,8 @@ class GestorAlertas:
         """¿Hay que volver a avisar de un terremoto ya avisado? (**RF-20**)"""
         if not self._es_revision(registrado, terremoto):
             return False
-        return abs(terremoto.magnitud - registrado.magnitud) >= self.delta_apreciable
+        # Margen de coma flotante: 1.7 - 1.5 da 0.19999999999999996.
+        return abs(terremoto.magnitud - registrado.magnitud) >= self.delta_apreciable - 1e-9
 
     @staticmethod
     def _es_revision(registrado: AvisoRegistrado, terremoto: Terremoto) -> bool:

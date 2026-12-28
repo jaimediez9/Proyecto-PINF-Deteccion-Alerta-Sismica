@@ -83,7 +83,7 @@ La documentación oficial sigue la clasificación de `Documentación/Tipos_Docum
 cd src/backend
 python3 -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
-pytest                                    # 58 pruebas
+pytest                                    # 78 pruebas
 uvicorn Api:app --host 0.0.0.0 --port 8000   # desde app/list/
 ```
 
@@ -103,9 +103,9 @@ flutter run
 La app consulta el ROA directamente por defecto; no hace falta servidor. Detalles
 de compilación, modos y pruebas en `src/frontend/README.md`.
 
-## Estado actual (2 de diciembre de 2026)
+## Estado actual (28 de diciembre de 2026)
 
-Lo que ya funciona y está probado en un móvil real:
+Lo que ya funciona:
 
 - **Avisos push** de punta a punta: cron de Cloudflare → FCM → móvil, con el
   portátil apagado y fuera del circuito.
@@ -120,7 +120,14 @@ Lo que ya funciona y está probado en un móvil real:
   dice a qué distancia ha sido el terremoto. Se pide solo si la activas, es aproximada,
   vive solo en memoria y nunca se envía (RNF-13). *Pendiente de probar en móvil real.*
 
-Pendiente: estaciones reales (RF-10), avisos por zona (RF-17), iPhone y firma de
+**Sin HTTPS con el ROA:** su servicio solo ofrece HTTP y el Observatorio no dispone de
+medios para cambiarlo, así que la descarga de la lista y la consulta del emisor van sin
+cifrar. Son datos públicos y la app no envía datos personales en ellas, pero no se puede
+garantizar que nadie los altere por el camino. Los avisos sí viajan cifrados, por Firebase.
+Si algún día hay HTTPS, basta con cambiar la dirección en `fuente_roa_directa.dart` y en
+`src/emisor/src/index.js`, y quitar `usesCleartextTraffic` del manifiesto de Android.
+
+Pendiente: estaciones reales (RF-10), avisos por radio (parte del RF-17), iPhone y firma de
 publicación.
 
 El detalle de los últimos cambios, con el porqué de cada uno, está en
@@ -135,7 +142,7 @@ sistemas de producción del Observatorio (**RD-02**).
 El endpoint que usa la aplicación es:
 
 ```
-GET /api/ultimos?dias=7&mmin=1&limit=…&tipo=todos
+GET /api/ultimos?dias=30&mmin=1&limit=…&tipo=todos
 ```
 
 - `dias` — periodo hacia atrás. `mmin` — magnitud mínima. `limit` — número de eventos.
@@ -163,15 +170,15 @@ Notas que costaron tiempo:
 - **Zonas:** el ROA no da identificadores de zona; el nombre (`zona`) viene en cada evento.
   La app usa esos nombres tal cual (no una lista fija) para el filtro de **la lista**.
 - **Avisos:** por **Firebase Cloud Messaging**, con *topics* de magnitud: `mg_mayor_1`,
-  `mg_mayor_2` y `mg_mayor_3`. El usuario elige su umbral en Ajustes y la app se suscribe al
+  `mg_mayor_2` y `mg_mayor_3` (y sus variantes `_silencio`, sin sonido). El usuario elige su umbral en Ajustes y la app se suscribe al
   topic correspondiente; el emisor manda el aviso a todos los niveles que cubre el terremoto.
   Son **tres niveles fijos**, no hay avisos más finos, y la interfaz lo dice así.
 - **Quién los emite:** el Worker de Cloudflare de `src/emisor/` (cron cada minuto, estado en
   KV). No depende de que ningún ordenador esté encendido. La clave de servicio de Firebase
   vive como **secreto del Worker**, nunca en el repositorio ni en el APK (**RNF-16**).
   Reglas, despliegue, cupos y diagnóstico: `src/emisor/README.md`.
-- **Avisos por zona (RF-17): sigue pendiente.** Requiere la rejilla de celdas y la posición
-  del usuario; es una decisión de equipo. Hoy la zona filtra la lista, no los avisos. Las
+- **Avisos por zona (RF-17):** en Ajustes se elige toda la zona del ROA o una zona por
+  su nombre, y solo llegan los de esa zona. **Falta el radio** alrededor del usuario; las
   alternativas están en `docs/propuesta_notificaciones_topics.md`.
 
 ## Documentación del código
@@ -181,6 +188,7 @@ funciones públicas que no son evidentes tienen su *docstring*. Además:
 
 | Documento | Qué cuenta |
 |---|---|
+| `Documentación/Documentación de entrega/Manual_Usuario.pdf` | **Manual de usuario** (se edita el `.md` y se exporta a PDF). |
 | `src/emisor/README.md` | **Avisos**: cuándo avisa, topics, despliegue del Worker, cupos y problemas. |
 | `src/frontend/MAPA.md` | Cómo está hecho el mapa (proyección, costa, capas, colores) y cómo tocarlo. |
 | `src/frontend/NOTIFICACIONES.md` | Comprobaciones de la primera prueba real de avisos. |

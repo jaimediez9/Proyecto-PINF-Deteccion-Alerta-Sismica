@@ -72,7 +72,7 @@ def main() -> int:
     args = ap.parse_args()
 
     terremoto = cargar_terremoto(args.roa)
-    condiciones = build_conditions(terremoto.magnitud, terremoto.latitud, terremoto.longitud)
+    condiciones = build_conditions(terremoto.magnitud)
 
     print(f"Terremoto: {terremoto.identificador}  M{terremoto.magnitud}  "
           f"({terremoto.latitud}, {terremoto.longitud})  zona={terremoto.zona}")

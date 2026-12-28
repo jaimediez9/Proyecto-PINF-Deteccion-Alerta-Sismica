@@ -20,7 +20,7 @@ from datetime import timezone
 from typing import Protocol
 
 from app.models.terremoto import Terremoto
-from app.services.topic_router import MAGNITUDE_LEVELS, PASO_GRADOS, build_conditions
+from app.services.topic_router import MAGNITUDE_LEVELS, build_conditions
 
 URL_BASE = "https://fcm.googleapis.com/v1/projects/{project_id}/messages:send"
 SCOPES = ("https://www.googleapis.com/auth/firebase.messaging",)
@@ -150,17 +150,10 @@ class GestorNotifs:
 
     enviador: EnviadorFCM
     levels: tuple[int, ...] = MAGNITUDE_LEVELS
-    paso: float = PASO_GRADOS
 
     def avisar(self, terremoto: Terremoto) -> list[str]:
         """Manda un mensaje por cada condición de topics que cubra el terremoto."""
-        condiciones = build_conditions(
-            terremoto.magnitud,
-            terremoto.latitud,
-            terremoto.longitud,
-            levels=self.levels,
-            paso=self.paso,
-        )
+        condiciones = build_conditions(terremoto.magnitud, levels=self.levels)
         return [self.enviador.enviar(construir_mensaje(c, terremoto)) for c in condiciones]
 
 
@@ -169,7 +162,6 @@ def avisar_de(
     enviador: EnviadorFCM,
     *,
     levels: tuple[int, ...] = MAGNITUDE_LEVELS,
-    paso: float = PASO_GRADOS,
 ) -> list[str]:
     """Atajo de ``GestorNotifs(...).avisar(...)``.
 
@@ -177,4 +169,4 @@ def avisar_de(
     :class:`GestorNotifs`. El control de "no reavisar el mismo terremoto"
     (**RF-20**) vive en ``app.services.gestor_alertas``.
     """
-    return GestorNotifs(enviador, levels=levels, paso=paso).avisar(terremoto)
+    return GestorNotifs(enviador, levels=levels).avisar(terremoto)

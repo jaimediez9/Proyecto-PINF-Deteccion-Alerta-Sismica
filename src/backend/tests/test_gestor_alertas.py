@@ -123,6 +123,14 @@ def test_revision_con_cambio_apreciable_reavisa():
     assert notif.avisados == [("a", 2.0), ("a", 3.4)]
 
 
+def test_cambio_de_dos_decimas_exactas_reavisa():
+    """1.7 - 1.5 da 0.19999999999999996 en coma flotante."""
+    motor, _, _, _ = montar(evento("a", 1.5, "2026-11-24T09:00:00Z"))
+    motor.ciclo()
+    motor.fuente = FuenteFalsa(payload(evento("a", 1.7, "2026-11-24T11:00:00Z")))
+    assert motor.ciclo().avisados == ("a",)
+
+
 def test_revision_con_cambio_pequeno_no_reavisa():
     motor, notif, _, _ = montar(evento("a", 2.0, "2026-11-24T09:00:00Z"))
     motor.ciclo()

@@ -181,6 +181,7 @@ funciones públicas que no son evidentes tienen su *docstring*. Además:
 
 | Documento | Qué cuenta |
 |---|---|
+| `Documentación/Documentación de entrega/Manual_Usuario.pdf` | **Manual de usuario** (se edita el `.md` y se exporta a PDF). |
 | `src/emisor/README.md` | **Avisos**: cuándo avisa, topics, despliegue del Worker, cupos y problemas. |
 | `src/frontend/MAPA.md` | Cómo está hecho el mapa (proyección, costa, capas, colores) y cómo tocarlo. |
 | `src/frontend/NOTIFICACIONES.md` | Comprobaciones de la primera prueba real de avisos. |

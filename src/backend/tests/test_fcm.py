@@ -82,12 +82,12 @@ def test_avisar_de_manda_las_condiciones_del_terremoto():
     enviador = EnviadorFCMFalso()
     ids = avisar_de(terremoto, enviador)
 
-    esperadas = build_conditions(terremoto.magnitud, terremoto.latitud, terremoto.longitud)
+    esperadas = build_conditions(terremoto.magnitud)
     assert len(ids) == len(esperadas) == len(enviador.enviados)
     condiciones = [m["message"]["condition"] for m in enviador.enviados]
     assert condiciones == esperadas
     assert condiciones == [
-        "('mg_mayor_1' in topics || 'mg_mayor_2' in topics) && 'zona_148_-17' in topics"
+        "'mg_mayor_1' in topics || 'mg_mayor_2' in topics"  # sin celda: ERR-N-BE-01
     ]
 
 

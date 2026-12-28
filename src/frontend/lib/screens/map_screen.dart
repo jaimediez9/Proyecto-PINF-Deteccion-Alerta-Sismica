@@ -89,6 +89,9 @@ class _MapaPageState extends State<MapaPage> {
     super.dispose();
   }
 
+  /// Con ella cabe la ventana entera en la pantalla de un móvil.
+  static const _escalaMinima = 0.3;
+
   double get _escala => _vista.value.getMaxScaleOnAxis();
 
   /// Cámara inicial: encuadra los seísmos que hay ahora, no toda la ventana.
@@ -105,7 +108,7 @@ class _MapaPageState extends State<MapaPage> {
     // a escala 6 y los epicentros quedaban pegados unos a otros.
     final s = math
         .min(pantalla.width / caja.width, pantalla.height / caja.height)
-        .clamp(0.35, 20.0);
+        .clamp(_escalaMinima, 20.0);
     _vista.value = Matrix4.identity()
       ..translate(pantalla.width / 2 - caja.center.dx * s,
           pantalla.height / 2 - caja.center.dy * s)
@@ -156,7 +159,7 @@ class _MapaPageState extends State<MapaPage> {
     final pantalla = _encuadre;
     if (pantalla == null) return;
     final actual = _escala;
-    final objetivo = (actual * factor).clamp(0.4, escalaMaxima);
+    final objetivo = (actual * factor).clamp(_escalaMinima, escalaMaxima);
     if ((objetivo - actual).abs() < 0.001) return;
     final centro = Offset(pantalla.width / 2, pantalla.height / 2);
     _vista.value = _vista.value.clone()
@@ -249,7 +252,7 @@ class _MapaPageState extends State<MapaPage> {
               child: InteractiveViewer(
                 transformationController: _vista,
                 constrained: false,
-                minScale: 0.4,
+                minScale: _escalaMinima,
                 maxScale: escalaMaxima,
                 boundaryMargin: const EdgeInsets.all(160),
                 child: SizedBox(

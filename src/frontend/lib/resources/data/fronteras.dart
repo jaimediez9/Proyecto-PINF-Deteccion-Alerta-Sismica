@@ -1,7 +1,7 @@
 // Límites administrativos de la ventana del ROA, para el mapa.
 //
 // Fuente: Natural Earth 10m `ne_10m_admin_1_states_provinces` (dominio
-// público), recortada a lon [-11.0, 6.0] y lat [28.0, 45.0],
+// público), recortada a lon [-16.0, 6.0] y lat [28.0, 45.0],
 // simplificada a 0.004° y separada en dos niveles. Las comunidades
 // autónomas se obtienen disolviendo las provincias que las forman.
 // Generado por tools/generar_fronteras.py.
@@ -212,6 +212,7 @@ const List<(String, double, double)> nombreComunidad = [
   ('Andalucía', -4.546, 37.366),
   ('Aragón', -0.847, 41.387),
   ('Asturias', -5.849, 43.278),
+  ('Canarias', -13.635, 29.04),
   ('Cantabria', -4.266, 43.14),
   ('Castilla y León', -4.093, 41.665),
   ('Castilla-La Mancha', -3.272, 39.673),

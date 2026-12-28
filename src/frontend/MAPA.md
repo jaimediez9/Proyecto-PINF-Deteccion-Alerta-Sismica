@@ -12,12 +12,13 @@ conexión y no depende de ninguna API de pago.
 ## 1. Ventana geográfica
 
 ```dart
-const double mapaLonMin = -11, mapaLonMax = 6;
+const double mapaLonMin = -16, mapaLonMax = 6;
 const double mapaLatMin = 28,  mapaLatMax = 45;
 ```
 
 Es la zona que publica el ROA en su día a día: península, Baleares, Estrecho,
-norte de Marruecos y Argelia, y el Golfo de Cádiz. Todo lo que cae fuera
+norte de Marruecos y Argelia, el Golfo de Cádiz y el
+Atlántico al oeste del Cabo de San Vicente. Todo lo que cae fuera
 (`estaEnMapa()`) no se dibuja.
 
 ## 2. Proyección y escena
@@ -35,9 +36,9 @@ Offset proyectar(double lat, double lon) => Offset(
 
 - 60 px lógicos por grado de latitud; en longitud se multiplica por `cos(36,5°)`
   para que España no salga estirada.
-- La escena mide **820 × 1020** px lógicos (`escenaMapa`). Es fija: el zoom no
+- La escena mide **1061 × 1020** px lógicos (`escenaMapa`). Es fija: el zoom no
   recalcula coordenadas, solo transforma el lienzo.
-- Con 17° de lado el error frente a una proyección conforme es despreciable, y a
+- Con 22° de lado el error frente a una proyección conforme es despreciable, y a
   cambio el código se queda en una multiplicación. Es un mapa **de referencia**,
   no cartográfico: no hay escala ni datum.
 

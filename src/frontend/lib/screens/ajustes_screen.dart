@@ -42,8 +42,12 @@ class AjustesPage extends StatelessWidget {
                     subtitle: Text(gestor.avisos.aplicando
                         ? 'Aplicando el cambio…'
                         : gestor.avisos.activo
-                        ? 'Suscrito: ${gestor.avisos.suscritos.isEmpty ? "ninguno" : gestor.avisos.suscritos.join(", ")}'
-                        : gestor.avisos.estado),
+                        ? !c.avisos
+                            ? 'Desactivados'
+                            : gestor.avisos.suscritos.isEmpty
+                                ? 'Sin aplicar. Comprueba la conexión.'
+                                : 'Activados'
+                        : 'No disponibles ahora mismo'),
                     value: c.avisos,
                     onChanged: (v) => gestor.cambiar(() => c.avisos = v)),
                 SwitchListTile(

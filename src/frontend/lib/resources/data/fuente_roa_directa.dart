@@ -19,8 +19,9 @@ import 'package:shared_preferences/shared_preferences.dart';
 class FuenteROADirecta {
   FuenteROADirecta({this.url = urlPorDefecto});
 
+  /// 30 días: el periodo más largo que ofrecen los filtros (RF-06).
   static const String urlPorDefecto =
-      'http://150.214.94.17:20000/api/ultimos?dias=7';
+      'http://150.214.94.17:20000/api/ultimos?dias=30';
 
   /// Dirección del ROA. Es un campo para poder apuntarla a otro sitio en pruebas.
   final String url;
@@ -29,7 +30,7 @@ class FuenteROADirecta {
   static const Duration minimoEntreConsultas = Duration(seconds: 60);
 
   static const String _claveCache = 'roa_cache';
-  static const String _claveEtag = 'roa_etag';
+  static const String _claveEtag = 'roa_etag_30d'; // cambia con la consulta: un 304 daría la copia vieja
 
   /// RD-06: los datos servidos no están frescos.
   bool desactualizado = false;

@@ -186,7 +186,7 @@ class AjustesPage extends StatelessWidget {
                       Navigator.push(context, MaterialPageRoute(builder: (_) => const InfoPage())),
                 ),
               ]),
-              grupo('Servidor', [
+              if (modoPruebas) grupo('Servidor', [
                 SwitchListTile(
                     title: const Text('Datos directos del ROA'),
                     subtitle: const Text('Sin backend: la app consulta el ROA y guarda '
@@ -195,7 +195,7 @@ class AjustesPage extends StatelessWidget {
                     onChanged: (v) => gestor.cambiarModoServidor(v)),
                 if (!gestor.sinServidor) const _CampoServidor(),
               ]),
-              grupo('Demostración', [
+              if (modoPruebas) grupo('Demostración', [
                 SwitchListTile(
                     title: const Text('Simular servicio sin conexión'),
                     subtitle: const Text('Desliza la lista para ver el aviso de datos desactualizados'),

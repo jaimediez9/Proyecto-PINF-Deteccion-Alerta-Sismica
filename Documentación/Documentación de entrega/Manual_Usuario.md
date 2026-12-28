@@ -24,12 +24,10 @@ La pantalla principal muestra los terremotos del más reciente al más antiguo. 
 
 - **Color de la magnitud:** verde, menos de 3; amarillo, de 3 a 4; naranja, de 4 a 5; rojo, 5 o más.
 - **Provisional:** la localización es automática y ningún sismólogo la ha revisado todavía. Puede cambiar.
-- **Actualizar:** desliza la lista hacia abajo. Arriba a la derecha pone la hora de la última descarga.
+- **Actualizar:** desliza la lista hacia abajo. Te dirá si hay terremotos nuevos. Arriba a la derecha pone la hora de la última descarga.
 - **Hora:** elige **Local** (hora de España) o **UTC**.
 
 Para acotar la lista, elige **24 h**, **7 días** o **30 días**. El icono de la derecha abre más filtros: magnitud mínima y zona. **Restablecer** quita esos dos filtros.
-
-> En esta versión la aplicación descarga los últimos 7 días, así que «30 días» no muestra terremotos más antiguos.
 
 ![Lista de terremotos](imagenes/lista.png)
 ![Filtros de magnitud y zona](imagenes/filtros.png)
@@ -85,7 +83,6 @@ Al llegar un aviso verás la magnitud, la zona y la hora UTC. **Púlsalo para ab
 - **Formato:** horas en UTC y distancias en kilómetros o millas.
 - **Apariencia:** tema claro, oscuro o el del sistema.
 - **Usar mi ubicación:** opcional. Te sitúa en el mapa y calcula distancias. No sale del móvil.
-- **Servidor** y **Demostración** son para las pruebas del equipo. No los cambies.
 
 En el menú tienes también información sobre el ROA, consejos para antes, durante y después de un terremoto, un glosario y la política de privacidad.
 

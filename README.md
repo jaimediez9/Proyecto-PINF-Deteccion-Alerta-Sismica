@@ -135,7 +135,7 @@ sistemas de producción del Observatorio (**RD-02**).
 El endpoint que usa la aplicación es:
 
 ```
-GET /api/ultimos?dias=7&mmin=1&limit=…&tipo=todos
+GET /api/ultimos?dias=30&mmin=1&limit=…&tipo=todos
 ```
 
 - `dias` — periodo hacia atrás. `mmin` — magnitud mínima. `limit` — número de eventos.

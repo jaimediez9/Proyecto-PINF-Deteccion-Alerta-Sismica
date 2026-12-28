@@ -468,7 +468,7 @@ class _MapaPageState extends State<MapaPage> {
             width: double.infinity,
             height: 48,
             child: FilledButton.icon(
-              style: FilledButton.styleFrom(backgroundColor: azul, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
+              style: FilledButton.styleFrom(backgroundColor: azul, foregroundColor: Colors.white, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
               onPressed: () => abrirFicha(context, q),
               icon: const Icon(Icons.chevron_right),
               label: const Text('Ver ficha completa'),

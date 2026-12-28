@@ -52,11 +52,17 @@ class _CuestionarioPageState extends State<CuestionarioPage> {
             onChanged: enviado ? null : (v) => setState(() => compartirUbi = v),
           ),
           const SizedBox(height: 8),
+          if (resp.length < grupos.length)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: Text('Incompleto: responde a las ${grupos.length} preguntas para continuar.',
+                  style: TextStyle(fontSize: 13, color: mutedOf(context))),
+            ),
           if (!enviado)
             SizedBox(
               height: 52,
               child: FilledButton(
-                style: FilledButton.styleFrom(backgroundColor: navy, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14))),
+                style: FilledButton.styleFrom(backgroundColor: navy, foregroundColor: Colors.white, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14))),
                 onPressed: resp.length < 3 || enviando
                     ? null
                     : () async {

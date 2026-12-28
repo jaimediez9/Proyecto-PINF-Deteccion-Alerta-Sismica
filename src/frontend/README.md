@@ -27,7 +27,7 @@ flutter config --enable-web
 Hay dos modos, y se elige en **Ajustes**:
 
 1. **Datos directos del ROA** (por defecto). La app consulta
-   `http://150.214.94.17:20000/api/ultimos?dias=7` —el entorno de pruebas del
+   `http://150.214.94.17:20000/api/ultimos?dias=30` —el entorno de pruebas del
    ROA— y guarda copia en el móvil. Respeta un mínimo de 60 s entre consultas
    (RNF-09) y sigue funcionando sin conexión con lo último descargado.
 2. **Servidor propio**. Si se compila con una dirección fijada:
@@ -38,6 +38,8 @@ Hay dos modos, y se elige en **Ajustes**:
 
    la app arranca en modo servidor y pide los datos a ese backend
    (`/terremotos`). Prioridad: **Ajustes > `API_BASE` > plataforma**.
+   Los ajustes de servidor y demostración solo se ven al depurar o compilando con
+   `--dart-define=MODO_PRUEBAS=true`.
 
 No se accede nunca a los sistemas de producción del ROA (**RD-02**) y no hay
 claves del ROA en el repositorio (**RNF-16**).

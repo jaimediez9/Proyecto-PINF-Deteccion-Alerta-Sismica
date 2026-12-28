@@ -1,6 +1,7 @@
 // Estado global de la app (`ChangeNotifier`): datos descargados, filtros de la
 // lista, ajustes del usuario y suscripción a los avisos. Las pantallas escuchan
 // esta única instancia (`gestor`) en lugar de pasarse los datos entre ellas.
+import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter/material.dart';
 import 'package:frontend/resources/models/modelos.dart';
 import 'package:frontend/resources/data/servicio_web_roa.dart';
@@ -10,6 +11,10 @@ import 'package:frontend/resources/location/servicio_ubicacion.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter/widgets.dart';
 import 'dart:convert';
+
+/// Muestra en Ajustes los grupos «Servidor» y «Demostración». Son para el equipo:
+/// salen al depurar o compilando con `--dart-define=MODO_PRUEBAS=true`.
+const modoPruebas = kDebugMode || bool.fromEnvironment('MODO_PRUEBAS');
 
 class GestorApp extends ChangeNotifier {
   final ServicioWebROA _servicio = ServicioWebROA();
@@ -95,6 +100,15 @@ class GestorApp extends ChangeNotifier {
   /// Descarga la lista. Si ya hay una descarga en marcha, espera a esa misma.
   Future<void> actualizar({bool forzar = false}) =>
       _enCurso ??= _actualizar(forzar).whenComplete(() => _enCurso = null);
+
+  /// Actualiza a petición del usuario y devuelve cuántos terremotos no estaban
+  /// antes, o `null` si no se han podido traer datos al día.
+  Future<int?> actualizarContando() async {
+    final antes = {for (final q in _cache) q.id};
+    await actualizar(forzar: true);
+    if (desactualizado) return null;
+    return _cache.where((q) => !antes.contains(q.id)).length;
+  }
 
   /// Terremoto que corresponde a un aviso pulsado (RF-19), o `null` si no hay
   /// forma de obtenerlo. Entre la copia descargada y lo que trae el aviso manda
@@ -191,11 +205,13 @@ class GestorApp extends ChangeNotifier {
   /// Recupera la dirección guardada en Ajustes (si la hay).
   Future<void> cargarPreferencias() async {
     final prefs = await SharedPreferences.getInstance();
-    final guardada = prefs.getString(_claveServidor);
+    // Fuera del modo de pruebas se ignora lo que se guardó desde esos ajustes: ya
+    // no se ven, y nadie podría deshacerlo.
+    final guardada = modoPruebas ? prefs.getString(_claveServidor) : null;
     if (guardada != null && guardada.isNotEmpty) {
       ServicioWebROA.basePersonalizada = guardada;
     }
-    sinServidor = prefs.getBool(_claveSinServidor) ??
+    sinServidor = (modoPruebas ? prefs.getBool(_claveSinServidor) : null) ??
         !ServicioWebROA.hayServidorFijado; // con API_BASE se arranca en modo servidor
       
     _zonasVistas.addAll(prefs.getStringList(_claveZonas) ?? const []);

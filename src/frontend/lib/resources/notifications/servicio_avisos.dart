@@ -14,13 +14,27 @@ import 'package:frontend/resources/notifications/suscripciones.dart';
 /// deseados y aplica solo la diferencia (alta de los nuevos, baja de los que
 /// sobran), para no repetir llamadas a Firebase en cada toque de un slider.
 class ServicioAvisos {
+  ServicioAvisos()
+      : _topics = SincronizadorTopics(
+          alta: (t) => FirebaseMessaging.instance.subscribeToTopic(t),
+          baja: (t) => FirebaseMessaging.instance.unsubscribeFromTopic(t),
+        );
+
+  /// Ya iniciado y sin Firebase, para las pruebas.
+  @visibleForTesting
+  ServicioAvisos.dePrueba(this._topics) : _listo = true;
+
   bool _listo = false;
   String? _token;
+  final SincronizadorTopics _topics;
 
-  final SincronizadorTopics _topics = SincronizadorTopics(
-    alta: (t) => FirebaseMessaging.instance.subscribeToTopic(t),
-    baja: (t) => FirebaseMessaging.instance.unsubscribeFromTopic(t),
-  );
+  /// Se llama al empezar y al acabar de aplicar un cambio, para que Ajustes no se
+  /// quede enseñando la suscripción anterior.
+  VoidCallback? alCambiar;
+
+  /// Hay un cambio pedido que Firebase todavía no ha confirmado.
+  bool get aplicando => _aplicando;
+  bool _aplicando = false;
 
   /// Qué hacer cuando el usuario pulsa un aviso (RF-19). Recibe el `data` del
   /// mensaje. Hay que asignarlo antes de [iniciar].
@@ -83,25 +97,41 @@ class ServicioAvisos {
   /// dispositivo acaba suscrito a lo que no toca. De ahí que a veces fuera bien
   /// y a veces no.
   Future<void> _cola = Future<void>.value();
+  int _ultimoCambio = 0;
+
+  /// Pausa antes de llamar a Firebase, para que al arrastrar el slider solo cuente
+  /// el nivel en el que se suelta.
+  static const _pausa = Duration(milliseconds: 400);
 
   /// Aplica los topics que corresponden a la configuración actual.
   ///
   /// Las llamadas se encadenan: cada una espera a que termine la anterior y
-  /// recalcula los topics con la configuración vigente en ese momento.
+  /// recalcula los topics con la configuración vigente en ese momento. Si
+  /// mientras tanto llega otro cambio, el anterior se salta.
   Future<void> aplicar(ConfigUsuario config) {
+    if (!_listo) return _cola;
+    final cambio = ++_ultimoCambio;
+    if (!_aplicando) {
+      _aplicando = true;
+      alCambiar?.call();
+    }
     _cola = _cola.then((_) async {
+      if (cambio != _ultimoCambio) return;
+      await Future<void>.delayed(_pausa);
+      if (cambio != _ultimoCambio) return;
       try {
         await _sincronizar(config);
       } catch (error) {
         debugPrint('No se pudieron aplicar los avisos: $error');
       }
+      if (cambio != _ultimoCambio) return;
+      _aplicando = false;
+      alCambiar?.call();
     });
     return _cola;
   }
 
   Future<void> _sincronizar(ConfigUsuario config) async {
-    if (!_listo) return;
-
     await _topics.sincronizar(topicsPara(config));
 
     estado = suscritos.isEmpty ? 'sin avisos' : suscritos.join(', ');

@@ -177,7 +177,10 @@ class GestorApp extends ChangeNotifier {
   }
 
   /// Arranca Firebase y deja el dispositivo suscrito según los ajustes.
-  Future<void> iniciarAvisos() => avisos.iniciar(config);
+  Future<void> iniciarAvisos() {
+    avisos.alCambiar = notifyListeners;
+    return avisos.iniciar(config);
+  }
 
   // ---------- dirección del servidor ----------
 

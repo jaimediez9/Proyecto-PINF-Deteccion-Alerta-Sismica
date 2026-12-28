@@ -83,7 +83,7 @@ La documentación oficial sigue la clasificación de `Documentación/Tipos_Docum
 cd src/backend
 python3 -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
-pytest                                    # 58 pruebas
+pytest                                    # 78 pruebas
 uvicorn Api:app --host 0.0.0.0 --port 8000   # desde app/list/
 ```
 
@@ -163,7 +163,7 @@ Notas que costaron tiempo:
 - **Zonas:** el ROA no da identificadores de zona; el nombre (`zona`) viene en cada evento.
   La app usa esos nombres tal cual (no una lista fija) para el filtro de **la lista**.
 - **Avisos:** por **Firebase Cloud Messaging**, con *topics* de magnitud: `mg_mayor_1`,
-  `mg_mayor_2` y `mg_mayor_3`. El usuario elige su umbral en Ajustes y la app se suscribe al
+  `mg_mayor_2` y `mg_mayor_3` (y sus variantes `_silencio`, sin sonido). El usuario elige su umbral en Ajustes y la app se suscribe al
   topic correspondiente; el emisor manda el aviso a todos los niveles que cubre el terremoto.
   Son **tres niveles fijos**, no hay avisos más finos, y la interfaz lo dice así.
 - **Quién los emite:** el Worker de Cloudflare de `src/emisor/` (cron cada minuto, estado en

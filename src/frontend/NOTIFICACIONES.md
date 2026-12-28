@@ -14,9 +14,10 @@ ROA ──(cron cada minuto)──► Worker de Cloudflare ──► FCM (topics
   aviso y firma el push con la clave de servicio de Firebase, que guarda como
   secreto. No depende de que haya un ordenador encendido.
 - La **app** no envía nada: solo se suscribe a `mg_mayor_1`, `mg_mayor_2` o
-  `mg_mayor_3` según el umbral de Ajustes.
-- El backend de Python (`notificador.py`) hace lo mismo con la misma condición,
-  para pruebas locales.
+  `mg_mayor_3` según el umbral de Ajustes, con el sufijo `_silencio` si el
+  usuario ha quitado el sonido. Al pulsar el aviso abre la ficha (RF-19).
+- El backend de Python (`notificador.py`) sirve para pruebas locales y solo avisa
+  a los topics con sonido: para probar con él, deja «Con sonido» activado.
 
 Estado del Worker, que es lo primero que hay que mirar si no llega nada. El
 Worker solo contesta con la contraseña de prueba y **lanzando un ciclo a mano**:
@@ -24,7 +25,7 @@ Worker solo contesta con la contraseña de prueba y **lanzando un ciclo a mano**
 ```bash
 # modo seco: consulta el ROA y dice qué haría, sin enviar
 curl "https://sismo-emisor.sismo-g5.workers.dev/?clave=$CLAVE&enviar=false"
-# {"ok":true,"candidatos":1,"enviados":[],"descartados":[…],"errores":[]}
+# {"ok":true,"seco":true,"candidatos":1,"enviaria":[…],"descartados":[]}
 ```
 
 El resultado de cada ciclo del cron queda en KV, en la clave `ultimo`, y se lee

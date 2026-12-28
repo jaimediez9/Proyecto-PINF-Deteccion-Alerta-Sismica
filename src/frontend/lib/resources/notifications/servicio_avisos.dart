@@ -18,6 +18,16 @@ class ServicioAvisos {
   String? _token;
   final Set<String> _suscritos = <String>{};
 
+  /// Topics de los que falta confirmar la baja. La suscripción vive en Firebase
+  /// y sobrevive al cierre de la app; al arrancar no sabemos cuáles quedaron, así
+  /// que se limpian todos los que no toquen. Sin esto, quien actualizase la app
+  /// con el sonido apagado recibiría el aviso por los dos topics.
+  final Set<String> _porLimpiar = {...todosLosTopics};
+
+  /// Qué hacer cuando el usuario pulsa un aviso (RF-19). Recibe el `data` del
+  /// mensaje. Hay que asignarlo antes de [iniciar].
+  void Function(Map<String, dynamic> datos)? alPulsar;
+
   /// Texto legible del estado, para enseñarlo en Ajustes.
   String estado = 'sin iniciar';
 
@@ -40,10 +50,16 @@ class ServicioAvisos {
       await Firebase.initializeApp();
       final messaging = FirebaseMessaging.instance;
 
+      // Antes de pedir permiso o token: esos pasos pueden tardar o fallar sin
+      // red, y el aviso pulsado tiene que abrirse igual.
+      FirebaseMessaging.onMessageOpenedApp.listen((m) => alPulsar?.call(m.data));
+      final inicial = await messaging.getInitialMessage(); // app cerrada del todo
+      if (inicial != null) alPulsar?.call(inicial.data);
+
       final permiso = await messaging.requestPermission(
         alert: true,
         badge: true,
-        sound: config.sonido,
+        sound: true, // el permiso se pide una vez; el silencio va por topic
       );
       estado = 'permiso ${permiso.authorizationStatus.name}';
 
@@ -100,10 +116,11 @@ class ServicioAvisos {
       }
     }
 
-    for (final topic in _suscritos.difference(deseados)) {
+    for (final topic in {..._suscritos, ..._porLimpiar}.difference(deseados)) {
       try {
         await messaging.unsubscribeFromTopic(topic);
         _suscritos.remove(topic);
+        _porLimpiar.remove(topic);
       } catch (error) {
         debugPrint('No se pudo dar de baja de $topic: $error');
       }

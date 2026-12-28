@@ -6,9 +6,17 @@
 // Si en un día normal o con el ROA caído se pasa de 1.000 escrituras, sale con
 // código 1: es un tope real del plan gratuito, no un aviso.
 
+import { generateKeyPairSync } from 'node:crypto';
 import { pathToFileURL } from 'node:url';
 
 const { revisar } = await import(pathToFileURL('./src/index.js').href);
+
+// Clave desechable pero válida: con una falsa la firma falla y no se envía nada.
+const clave = generateKeyPairSync('rsa', {
+  modulusLength: 2048,
+  privateKeyEncoding: { type: 'pkcs8', format: 'pem' },
+  publicKeyEncoding: { type: 'spki', format: 'pem' },
+}).privateKey;
 
 const MINUTO = 60_000;
 const INICIO = Date.parse('2026-12-06T00:00:00Z');
@@ -34,7 +42,7 @@ function crearEnv() {
           almacen.set(k, v);
         },
       },
-      CUENTA_SERVICIO: '{"client_email":"x","project_id":"p","private_key":"x"}',
+      CUENTA_SERVICIO: JSON.stringify({ client_email: 'x', project_id: 'p', private_key: clave }),
     },
   };
 }
@@ -59,6 +67,7 @@ async function dia(nombre, modo) {
       if (modo === 'caido') return new Response('pasarela caída', { status: 503 });
       return Response.json({ eventos: actuales });
     }
+    if (modo === 'fcm' && !u.includes('roa.es')) return new Response('caído', { status: 503 });
     if (u.includes('oauth2')) return Response.json({ access_token: 't', expires_in: 3600 });
     if (u.includes('fcm')) {
       enviados++;
@@ -70,7 +79,7 @@ async function dia(nombre, modo) {
   Date.now = () => reloj;
   for (let min = 0; min < 1440; min++) {
     reloj = INICIO + min * MINUTO;
-    if (modo === 'normal') {
+    if (modo !== 'caido') {
       // Un terremoto nuevo cada 4 h y uno corregido a media mañana.
       if (min % 240 === 0) actuales = [evento(`roa${min}`, 0), ...actuales].slice(0, 30);
       if (min === 600) actuales[0] = { ...actuales[0], mag: 2.9 };
@@ -88,8 +97,9 @@ async function dia(nombre, modo) {
 }
 
 const caido = await dia('ROA caído 24 h', 'caido');
+const sinFcm = await dia('Firebase caído', 'fcm');
 const normal = await dia('Día normal', 'normal');
 
-const peor = Math.max(caido, normal);
+const peor = Math.max(caido, normal, sinFcm);
 console.log(`\nCupo del plan gratuito: 1.000 escrituras/día -> peor caso ${peor}: ${peor <= 1000 ? 'dentro' : 'FUERA'}`);
 if (peor > 1000 || normal === 0) process.exitCode = 1;

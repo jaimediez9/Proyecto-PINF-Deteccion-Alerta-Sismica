@@ -23,6 +23,17 @@ const NIVELES = [1, 2, 3];
 
 // Cambio de magnitud que merece un reaviso (RF-20), igual que en el backend.
 const DELTA_APRECIABLE = 0.2;
+// Margen de coma flotante: 1.7 - 1.5 da 0.19999999999999996, no 0.2.
+const EPSILON = 1e-9;
+
+// Dos variantes del mismo aviso. En Android el sonido lo decide el canal, no el
+// móvil al recibir, así que quien elige "sin sonido" se suscribe a otro topic y
+// recibe un mensaje dirigido al canal silencioso (RF-18). Los canales los crea
+// la app en MainActivity.kt; los nombres tienen que coincidir.
+const VARIANTES = {
+  sonido: { sufijo: '', canal: 'avisos_sonido' },
+  silencio: { sufijo: '_silencio', canal: 'avisos_silencio' },
+};
 
 // No se avisa de eventos más viejos que esto: si el Worker estuvo caído, no
 // queremos que dispare una ráfaga de avisos atrasados. Se puede cambiar con la
@@ -54,7 +65,8 @@ export default {
 };
 
 /**
- * El estado guarda `id -> { mag, updated }`. Las versiones anteriores guardaban
+ * El estado guarda `id -> { mag, updated }`, más `pendientes` (variantes que
+ * Firebase no aceptó y hay que reintentar) cuando algún envío falló. Las versiones anteriores guardaban
  * solo la magnitud (un número); se aceptan al leer para que el primer despliegue
  * con el formato nuevo no reavise de golpe de todo el histórico.
  */
@@ -64,9 +76,24 @@ function leerAnterior(valor) {
   return valor;
 }
 
-/** Anota un evento en el estado con la forma nueva. */
-function anotar(estado, evento) {
+/** Anota un evento en el estado, con las variantes que quedan por enviar. */
+function anotar(estado, evento, pendientes = []) {
   estado.ids[evento.id] = { mag: evento.mag, updated: evento.updated ?? null };
+  if (pendientes.length) estado.ids[evento.id].pendientes = pendientes;
+}
+
+/** Variantes que hay que enviar de un evento; lista vacía si no toca avisar. */
+function variantesPorEnviar(anterior, e) {
+  const todas = Object.keys(VARIANTES);
+  if (!anterior) return todas; // nuevo
+  // RF-20: no basta con que la magnitud cambie; el ROA tiene que haber
+  // vuelto a tocar el evento (`updated` más reciente) o no sabemos si es
+  // una corrección de verdad. Misma regla que `logica._merece_reaviso`.
+  const cambia = Math.abs(e.mag - anterior.mag) >= DELTA_APRECIABLE - EPSILON;
+  const revisado =
+    !anterior.updated || !e.updated || Date.parse(e.updated) > Date.parse(anterior.updated);
+  if (cambia && revisado) return todas;
+  return anterior.pendientes ?? []; // envíos fallidos de pasadas anteriores
 }
 
 async function revisar(env, enviar = true) {
@@ -97,6 +124,7 @@ async function revisar(env, enviar = true) {
 
   // Primera ejecución: se apunta el histórico sin avisar de nada.
   if (!estado.arrancado) {
+    if (!enviar) return { ok: true, seco: true, arranque: true };
     for (const e of eventos) anotar(estado, e);
     estado.arrancado = true;
     await env.ESTADO.put('estado', JSON.stringify(estado));
@@ -105,32 +133,46 @@ async function revisar(env, enviar = true) {
     return arranque;
   }
 
-  const candidatos = eventos.filter((e) => {
-    const anterior = leerAnterior(estado.ids[e.id]);
-    if (!anterior) return true;                                   // nuevo
-    if (Math.abs(e.mag - anterior.mag) < DELTA_APRECIABLE) return false;
-    // RF-20: no basta con que la magnitud cambie; el ROA tiene que haber
-    // vuelto a tocar el evento (`updated` más reciente) o no sabemos si es
-    // una corrección de verdad. Misma regla que `logica._merece_reaviso`.
-    if (!anterior.updated || !e.updated) return true;
-    return Date.parse(e.updated) > Date.parse(anterior.updated);
-  });
+  const candidatos = eventos
+    .map((e) => ({ e, variantes: variantesPorEnviar(leerAnterior(estado.ids[e.id]), e) }))
+    .filter(({ variantes }) => variantes.length > 0);
 
   const enviados = [];
   const descartados = [];
   const errores = [];
   const minutosMaximos = Number(env.MINUTOS_MAXIMOS ?? MINUTOS_MAXIMOS_POR_DEFECTO);
 
-  for (const e of candidatos) {
-    const edadMin = (Date.now() - Date.parse(e.time)) / 60000;
-    if (edadMin > minutosMaximos) {
+  const esViejo = (e) => (Date.now() - Date.parse(e.time)) / 60000 > minutosMaximos;
+
+  // Modo seco: cuenta lo que haría y no toca el estado. Si lo anotase, el cron
+  // daría esos terremotos por avisados y el aviso se perdería.
+  if (!enviar) {
+    return {
+      ok: true,
+      seco: true,
+      candidatos: candidatos.length,
+      enviaria: candidatos.filter(({ e }) => !esViejo(e) && condicionTopics(e.mag)).map(({ e }) => e.id),
+      descartados: candidatos.filter(({ e }) => esViejo(e)).map(({ e }) => e.id),
+    };
+  }
+
+  for (const { e, variantes } of candidatos) {
+    const fallidas = [];
+    if (esViejo(e)) {
       descartados.push(e.id);
-    } else if (enviar) {
-      const resultado = await enviarAviso(env, e);
-      if (resultado.ok) enviados.push(e.id);
-      else errores.push({ id: e.id, motivo: resultado.motivo });
+    } else if (condicionTopics(e.mag)) {
+      for (const variante of variantes) {
+        const resultado = await enviarAviso(env, e, variante);
+        if (resultado.ok) continue;
+        fallidas.push(variante);
+        errores.push({ id: e.id, variante, motivo: resultado.motivo });
+      }
+      if (fallidas.length < variantes.length) enviados.push(e.id);
     }
-    anotar(estado, e);
+    // Lo que falló queda pendiente y se reintenta en la siguiente pasada, hasta
+    // que salga o el evento supere MINUTOS_MAXIMOS. Solo se repite la variante
+    // que falló, para no avisar dos veces a los demás.
+    anotar(estado, e, fallidas);
   }
 
   // Se olvidan los eventos que ya no vienen en la respuesta (más de un día).
@@ -230,9 +272,9 @@ async function tokenAcceso(env) {
   return tokenEnCache.valor;
 }
 
-async function enviarAviso(env, evento) {
-  const condicion = condicionTopics(evento.mag);
-  if (!condicion) return { ok: false, motivo: 'magnitud por debajo de 1' };
+async function enviarAviso(env, evento, variante) {
+  const { canal } = VARIANTES[variante];
+  const condicion = condicionTopics(evento.mag, variante);
 
   try {
     const token = await tokenAcceso(env);
@@ -252,8 +294,22 @@ async function enviarAviso(env, evento) {
           lat: String(evento.lat),
           lon: String(evento.lon),
           time: String(evento.time),
+          // Con esto la app abre la ficha completa sin esperar a descargarla.
+          depth: String(evento.depth ?? ''),
+          mag_type: String(evento.mag_type ?? ''),
+          revisado: String(evento.revisado === true),
+          updated: String(evento.updated ?? ''),
         },
-        android: { priority: 'high' },
+        android: {
+          priority: 'high',
+          notification: {
+            channel_id: canal,
+            // Un reaviso sustituye en la bandeja al aviso anterior del mismo terremoto.
+            tag: String(evento.id),
+            // Android 7 no tiene canales: ahí el sonido va en el mensaje.
+            ...(variante === 'sonido' ? { sound: 'default' } : {}),
+          },
+        },
       },
     };
 
@@ -290,10 +346,11 @@ function cuerpoAviso(evento) {
 }
 
 /** Avisa a los niveles <= magnitud del evento. M2.9 -> mg_mayor_1 || mg_mayor_2. */
-function condicionTopics(mag) {
+function condicionTopics(mag, variante = 'sonido') {
+  const { sufijo } = VARIANTES[variante];
   const tope = Math.min(NIVELES[NIVELES.length - 1], Math.floor(mag));
   return NIVELES.filter((n) => n <= tope)
-    .map((n) => `'mg_mayor_${n}' in topics`)
+    .map((n) => `'mg_mayor_${n}${sufijo}' in topics`)
     .join(' || ');
 }
 

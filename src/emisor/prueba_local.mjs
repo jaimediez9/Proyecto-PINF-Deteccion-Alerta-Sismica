@@ -53,7 +53,11 @@ let eventosRoa = [
   { id: 'roa2026b', time: haceMinutos(90), lat: 37.1, lon: -4.2, depth: 5, mag: 1.4, mag_type: 'M', zona: 'Andalucía oriental', region: 'Andalucia', revisado: true, updated: haceMinutos(80) },
 ];
 
+// Se guardan solo los mensajes con sonido: hay uno por aviso, y los silenciosos
+// van aparte para comprobar que siempre salen emparejados.
 const enviados = [];
+const silenciosos = [];
+let fallaFcm = () => false;
 globalThis.fetch = async (url, opciones = {}) => {
   const u = String(url);
 
@@ -64,7 +68,10 @@ globalThis.fetch = async (url, opciones = {}) => {
     return Response.json({ access_token: 'token_falso', expires_in: 3600 });
   }
   if (u.includes('fcm.googleapis.com')) {
-    enviados.push(JSON.parse(opciones.body));
+    const mensaje = JSON.parse(opciones.body);
+    const silencioso = mensaje.message.android.notification.channel_id === 'avisos_silencio';
+    if (fallaFcm(silencioso)) return new Response('no disponible', { status: 503 });
+    (silencioso ? silenciosos : enviados).push(mensaje);
     return Response.json({ name: 'projects/sismo-roa/messages/1' });
   }
   throw new Error(`fetch inesperado: ${u}`);
@@ -150,5 +157,54 @@ const antesDelViejo = enviados.length;
 r = await revisar(envAntiguo);
 comprobar('acepta el estado con formato antiguo',
   r.ok === true && r.enviados.length === 0 && enviados.length === antesDelViejo);
+
+// 12. Variante silenciosa (RF-18): mismo aviso, otro topic, otro canal y sin sonido.
+comprobar('cada aviso sale también en silencio', silenciosos.length === enviados.length);
+comprobar('el silencioso usa su topic', silenciosos[0].message.condition === "'mg_mayor_1_silencio' in topics");
+comprobar('solo el sonoro lleva sonido',
+  enviados[0].message.android.notification.sound === 'default' &&
+  !('sound' in silenciosos[0].message.android.notification));
+comprobar('lleva lo que necesita la ficha (RF-19)',
+  ['id', 'time', 'lat', 'lon', 'depth', 'mag', 'mag_type', 'zona', 'revisado', 'updated']
+    .every((k) => typeof enviados[0].message.data[k] === 'string'));
+
+// 13. El modo seco no gasta el aviso.
+const nuevo = (id, mag) => ({ id, time: haceMinutos(2), lat: 36, lon: -6, depth: 3, mag, mag_type: 'M', zona: 'Cádiz', region: 'Cadiz', revisado: false, updated: haceMinutos(1) });
+eventosRoa = [...eventosRoa, nuevo('roa2026d', 1.5)];
+const antesSeco = JSON.stringify([...almacen]);
+r = await revisar(env, false);
+comprobar('el modo seco anuncia y no escribe',
+  r.enviaria.includes('roa2026d') && JSON.stringify([...almacen]) === antesSeco);
+r = await revisar(env);
+comprobar('tras el modo seco el aviso sale', r.enviados.includes('roa2026d'));
+
+// 14. Firebase caído: no se pierde el aviso, se reintenta.
+eventosRoa = [...eventosRoa, nuevo('roa2026e', 2.1)];
+let sonoros = enviados.length;
+let mudos = silenciosos.length;
+fallaFcm = () => true;
+r = await revisar(env);
+comprobar('con Firebase caído no da por enviado', r.enviados.length === 0 && r.errores.length === 2);
+fallaFcm = (silencioso) => silencioso; // ahora solo falla la variante silenciosa
+r = await revisar(env);
+comprobar('reintenta en la siguiente pasada', enviados.length === sonoros + 1);
+fallaFcm = () => false;
+r = await revisar(env);
+comprobar('solo repite la variante que falló',
+  enviados.length === sonoros + 1 && silenciosos.length === mudos + 1);
+r = await revisar(env);
+comprobar('una vez enviado no insiste', r.candidatos === 0);
+
+// 15. Un cambio de 0,2 exactos reavisa pese a la coma flotante (RF-20).
+eventosRoa = eventosRoa.map((e) => (e.id === 'roa2026d' ? { ...e, mag: 1.7, updated: haceMinutos(0) } : e));
+r = await revisar(env);
+comprobar('1.5 -> 1.7 reavisa', r.enviados.includes('roa2026d'));
+
+// 16. Por debajo de M1 no hay topic: se anota y no queda pendiente para siempre.
+eventosRoa = [...eventosRoa, nuevo('roa2026f', 0.6)];
+r = await revisar(env);
+comprobar('M0.6 no es un error', r.errores.length === 0 && r.enviados.length === 0);
+r = await revisar(env);
+comprobar('M0.6 no se reintenta', r.candidatos === 0);
 
 console.log(`\nAvisos emitidos en total: ${enviados.length}`);

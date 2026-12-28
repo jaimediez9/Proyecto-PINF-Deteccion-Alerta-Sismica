@@ -51,6 +51,34 @@ class Terremoto {
       actualizado is String ? DateTime.parse(actualizado).toUtc() : utc,
     );
   }
+
+  /// Construye el terremoto con los datos que viajan dentro del aviso push.
+  ///
+  /// FCM solo transporta cadenas. Admite los nombres del emisor de Cloudflare
+  /// (`id`, `time`…) y los del backend de Python (`identificador`…). Devuelve
+  /// `null` si falta algo imprescindible, para no enseñar una ficha inventada.
+  static Terremoto? desdeAviso(Map<String, dynamic> d) {
+    String? campo(String a, String b) => (d[a] ?? d[b])?.toString();
+    final id = campo('id', 'identificador');
+    final utc = DateTime.tryParse(campo('time', 'fechaHoraUTC') ?? '')?.toUtc();
+    final lat = double.tryParse(campo('lat', 'latitud') ?? '');
+    final lon = double.tryParse(campo('lon', 'longitud') ?? '');
+    final mag = double.tryParse(campo('mag', 'magnitud') ?? '');
+    final prof = campo('depth', 'profundidad');
+    if (id == null || utc == null || lat == null || lon == null || mag == null || prof == null) {
+      return null;
+    }
+    final zona = campo('zona', 'zona') ?? '';
+    return Terremoto(
+      id, utc, lat, lon,
+      double.tryParse(prof) ?? 0.0, // vacía si el ROA no la da, como en desdeRoa
+      mag,
+      campo('mag_type', 'tipoMagnitud') ?? '',
+      zona.isEmpty ? 'Zona desconocida' : zona,
+      campo('revisado', 'revisado') == 'true',
+      DateTime.tryParse(campo('updated', 'ultimaModificacion') ?? '')?.toUtc() ?? utc,
+    );
+  }
 }
 
 class EstacionSismica {

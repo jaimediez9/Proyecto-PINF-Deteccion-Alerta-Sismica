@@ -36,7 +36,7 @@ class _HomePageState extends State<HomePage> {
           actions: [
             FilledButton(
                 onPressed: () {
-                  gestor.legalAceptado = true;
+                  gestor.aceptarLegal();
                   Navigator.pop(context);
                 },
                 child: const Text('Entendido y acepto')),

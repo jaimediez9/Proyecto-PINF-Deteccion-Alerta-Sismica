@@ -67,9 +67,38 @@ class GestorApp extends ChangeNotifier {
 
   bool get hayFiltroExtra => magMin > 0 || zona != null;
 
-  Future<void> actualizar({bool forzar = false}) async {
-    if (cargando) return;
+  Future<void>? _enCurso;
 
+  /// Descarga la lista. Si ya hay una descarga en marcha, espera a esa misma.
+  Future<void> actualizar({bool forzar = false}) =>
+      _enCurso ??= _actualizar(forzar).whenComplete(() => _enCurso = null);
+
+  /// Terremoto que corresponde a un aviso pulsado (RF-19), o `null` si no hay
+  /// forma de obtenerlo. Entre la copia descargada y lo que trae el aviso manda
+  /// la versión modificada más tarde: un reaviso puede ser más nuevo que la lista.
+  Future<Terremoto?> terremotoDeAviso(Map<String, dynamic> datos) async {
+    final id = (datos['id'] ?? datos['identificador'])?.toString();
+    Terremoto? enLista() {
+      for (final q in _cache) {
+        if (q.id == id) return q;
+      }
+      return null;
+    }
+
+    final delAviso = Terremoto.desdeAviso(datos);
+    final descargado = enLista();
+    if (delAviso != null) {
+      return descargado != null &&
+              !descargado.ultimaModificacion.isBefore(delAviso.ultimaModificacion)
+          ? descargado
+          : delAviso;
+    }
+    if (descargado != null || id == null) return descargado;
+    await actualizar(forzar: true);
+    return enLista();
+  }
+
+  Future<void> _actualizar(bool forzar) async {
     cargando = true;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       notifyListeners();
@@ -118,6 +147,15 @@ class GestorApp extends ChangeNotifier {
   static const _claveSinServidor = 'sinServidor';
   static const _claveConfig = 'configUsuario';
   static const _claveUltimaDescarga = 'ultimaDescargaOk';
+  static const _claveLegal = 'legalAceptado';
+
+  /// Recuerda que se aceptó el aviso legal: solo sale la primera vez (RS-02) y
+  /// no tapa la ficha cuando la app se abre desde un aviso.
+  Future<void> aceptarLegal() async {
+    legalAceptado = true;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(_claveLegal, true);
+  }
 
   /// Total de terremotos descargados, sin filtros.
   int get total => _cache.length;
@@ -135,6 +173,8 @@ class GestorApp extends ChangeNotifier {
     sinServidor = prefs.getBool(_claveSinServidor) ??
         !ServicioWebROA.hayServidorFijado; // con API_BASE se arranca en modo servidor
       
+    legalAceptado = prefs.getBool(_claveLegal) ?? false;
+
     final configJson = prefs.getString(_claveConfig);
     if (configJson != null) {
       try {

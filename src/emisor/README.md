@@ -51,9 +51,10 @@ Notas:
   `MINUTOS_MAXIMOS`.
 - La **primera** ejecución (KV vacío) solo apunta el histórico: no avisa de los
   terremotos que ya había.
-- El aviso lleva magnitud, zona y hora en el texto, y en `data` el `id`, la
-  magnitud, la zona, las coordenadas y el instante, para que al pulsarlo se abra
-  la ficha (RF-19).
+- El aviso lleva magnitud, zona y hora en el texto, y en `data` todo lo que
+  enseña la ficha, para que al pulsarlo se abra sin esperar a la red (RF-19).
+- Si Firebase falla, el evento queda con `pendientes` en el estado y se reintenta
+  cada minuto, solo para la variante que falló, hasta los 180 minutos.
 
 ## 4. Topics y suscripción
 
@@ -67,6 +68,15 @@ mg_mayor_3   M ≥ 3
 ```
 
 Un terremoto de M2.9 publica a `'mg_mayor_1' in topics || 'mg_mayor_2' in topics`.
+Cada aviso sale **dos veces**: con sonido a `mg_mayor_N` (canal `avisos_sonido`) y
+en silencio a `mg_mayor_N_silencio` (canal `avisos_silencio`). Desde Android 8 el
+sonido lo decide el canal, así que es la única forma de respetar el ajuste (RF-18)
+con la app cerrada. Los canales los crea `MainActivity.kt`; cada móvil se suscribe
+a uno solo de los dos topics.
+
+> **Orden de despliegue:** primero el Worker y después el APK. Con el Worker
+> antiguo, quien elija «sin sonido» no recibiría ningún aviso.
+
 La app se suscribe en `lib/resources/notifications/` al topic que corresponde al
 umbral elegido en Ajustes y se da de baja de los que sobran; el usuario puede
 apagar los avisos o ponerlos en silencio (RF-18).
@@ -82,7 +92,7 @@ apagar los avisos o ponerlos en silencio (RF-18).
 | `scheduled()` | `src/index.js` | Entrada del cron; ejecuta `revisar()`. |
 | `fetch()` | `src/index.js` | Solo para pruebas manuales; exige `?clave=CLAVE_PRUEBA`. |
 | `revisar()` | `src/index.js` | Descarga, compara, envía y anota. |
-| KV `estado` | namespace `ESTADO` | `{ ids: { id: {mag, updated} }, arrancado }`. |
+| KV `estado` | namespace `ESTADO` | `{ ids: { id: {mag, updated, pendientes?} }, arrancado }`. |
 | KV `ultimo` | namespace `ESTADO` | Diagnóstico: último resultado que hizo algo. |
 | `CUENTA_SERVICIO` | secreto | JSON completo de la cuenta de servicio de Firebase. |
 | `CLAVE_PRUEBA` | secreto | Contraseña para lanzar un ciclo a mano. |
@@ -120,9 +130,9 @@ Estado actual: `https://sismo-emisor.sismo-g5.workers.dev`, cron `* * * * *`.
 Comprobaciones, de menos a más:
 
 ```bash
-# 1) Ciclo en seco: consulta el ROA y dice qué haría, sin enviar nada.
+# 1) Ciclo en seco: consulta el ROA y dice qué haría, sin enviar ni anotar nada.
 curl "https://sismo-emisor.sismo-g5.workers.dev/?clave=$CLAVE&enviar=false"
-# {"ok":true,"candidatos":0,"enviados":[],"descartados":[],"errores":[]}
+# {"ok":true,"seco":true,"candidatos":0,"enviaria":[],"descartados":[]}
 
 # 2) Último resultado guardado (no hay endpoint público: se lee de KV).
 curl -s -H "Authorization: Bearer $TOKEN" \
@@ -142,7 +152,7 @@ un envío no significa que el aviso no haya salido.
 | Peticiones | 100.000/día | ~1.440 (una por minuto) |
 | Cron | 5 disparadores/cuenta, mínimo 1 min | 1 |
 | KV lecturas | 100.000/día | ~1.440 + las de `ultimo` |
-| KV escrituras | **1.000/día** | **14** en un día normal, **96** con el ROA caído 24 h |
+| KV escrituras | **1.000/día** | **12** en un día normal, **96** con el ROA caído 24 h |
 | CPU | 10 ms por invocación | muy por debajo |
 
 Las escrituras son el recurso justo, así que el código evita escribir cuando no
@@ -176,10 +186,10 @@ node simula_cuota.mjs    # un día de cron y cuenta las escrituras en KV
 ```
 
 `prueba_local.mjs` simula el ROA, el token de Google y FCM (no toca Firebase) y
-cubre 16 comprobaciones, incluidas las del formato antiguo del estado. Genera
+cubre 29 comprobaciones, incluidas las del formato antiguo del estado. Genera
 una clave RSA desechable en memoria si no encuentra `CLAVE_PRUEBA_PEM`, así que
 no hay que preparar nada.
-`simula_cuota.mjs` recorre 1.440 pasadas con el ROA normal y con el ROA caído, y
+`simula_cuota.mjs` recorre 1.440 pasadas con todo normal, con el ROA caído y con Firebase caído, y
 sale con error si se pasa de las 1.000 escrituras diarias.
 
 ## 11. Seguridad

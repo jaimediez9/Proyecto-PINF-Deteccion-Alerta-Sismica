@@ -32,6 +32,14 @@ void main() {
       expect(topicsPara(ConfigUsuario()..magAvisos = 3.0), {'mg_mayor_3'});
     });
 
+    test('sin sonido usa el topic silencioso, y solo ese (RF-18)', () {
+      final c = ConfigUsuario()
+        ..magAvisos = 2.0
+        ..sonido = false;
+      expect(topicsPara(c), {'mg_mayor_2_silencio'});
+      expect(todosLosTopics, containsAll(topicsPara(c)));
+    });
+
     test('un umbral por encima del máximo sigue siendo el nivel 3', () {
       expect(topicsPara(ConfigUsuario()..magAvisos = 4.5), {'mg_mayor_3'});
     });

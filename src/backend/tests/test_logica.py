@@ -191,3 +191,17 @@ def test_fallo_de_descarga_marca_desactualizado(estado_limpio, monkeypatch):
     monkeypatch.setattr(logica.requests, "get", falla)
     assert logica.actualizar() == []
     assert logica.desactualizado is True
+
+
+@pytest.mark.parametrize("antes, despues", [(1.5, 1.7), (2.1, 2.3), (1.0, 1.2), (2.0, 2.2)])
+def test_cambio_de_dos_decimas_exactas_avisa_RF20(estado_limpio, antes, despues):
+    """1.7 - 1.5 da 0.19999999999999996: el umbral no puede depender de eso."""
+    base = eventos()
+    base[0]["mag"] = antes
+    logica.procesar_terremotos(base)
+    cambiado = copy.deepcopy(base)
+    cambiado[0]["mag"] = despues
+    cambiado[0]["updated"] = "2026-12-02T12:00:00Z"
+    logica.procesar_terremotos(cambiado)
+
+    assert estado_limpio == [cambiado[0]["id"]]

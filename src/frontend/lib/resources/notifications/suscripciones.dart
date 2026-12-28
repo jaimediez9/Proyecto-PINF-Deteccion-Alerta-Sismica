@@ -20,6 +20,19 @@ int nivelPara(double magAvisos) {
   return bruto;
 }
 
+/// Sufijo de los topics para quien quiere los avisos sin sonido (RF-18).
+///
+/// En Android el sonido depende del canal al que va dirigido el mensaje, así que
+/// el emisor manda cada aviso dos veces: con sonido a `mg_mayor_k` y en silencio
+/// a `mg_mayor_k_silencio`. El móvil se suscribe solo a uno.
+const sufijoSilencio = '_silencio';
+
+/// Todos los topics de avisos que existen, para poder darse de baja de los que
+/// quedaran de una ejecución anterior.
+final Set<String> todosLosTopics = {
+  for (final n in nivelesMagnitud) ...{'mg_mayor_$n', 'mg_mayor_$n$sufijoSilencio'},
+};
+
 /// Topics a los que debe estar suscrito el dispositivo con esta configuración.
 ///
 /// Las zonas **todavía no** se traducen a topics: la rejilla del backend
@@ -28,5 +41,6 @@ int nivelPara(double magAvisos) {
 /// filtra en la lista y el aviso llega de cualquier punto.
 Set<String> topicsPara(ConfigUsuario config) {
   if (!config.avisos) return {};
-  return {'mg_mayor_${nivelPara(config.magAvisos)}'};
+  final sufijo = config.sonido ? '' : sufijoSilencio;
+  return {'mg_mayor_${nivelPara(config.magAvisos)}$sufijo'};
 }

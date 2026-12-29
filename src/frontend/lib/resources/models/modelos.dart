@@ -95,11 +95,11 @@ class RespuestaSentido {
       : fechaEnvio = DateTime.now().toUtc();
 }
 
-enum Periodo { dia, semana, mes }
+enum Periodo { dia, semana, mes, anio }
 extension PeriodoTexto on Periodo {
-  String get corto => const ['24 h', '7 días', '30 días'][index];
-  String get largo => const ['últimas 24 h', 'últimos 7 días', 'últimos 30 días'][index];
-  int get dias => const [1, 7, 30][index];
+  String get corto => const ['24 h', '7 días', '30 días', '1 año'][index];
+  String get largo => const ['últimas 24 h', 'últimos 7 días', 'últimos 30 días', 'último año'][index];
+  int get dias => const [1, 7, 30, 365][index];
 }
 
 enum TemaPreferido { sistema, claro, oscuro }

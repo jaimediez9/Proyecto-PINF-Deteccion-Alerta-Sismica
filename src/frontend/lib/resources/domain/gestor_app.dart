@@ -46,8 +46,8 @@ class GestorApp extends ChangeNotifier {
   /// Datos directos del ROA, sin backend (el backend solo queda para los avisos).
   bool sinServidor = true; // por defecto la app no depende de ningún servidor
 
-  Periodo periodo = Periodo.anio;
-  double magMin = 2.5;
+  Periodo periodo = Periodo.dia;
+  double magMin = 0;
   String? zona;
 
   List<String> get zonas =>
